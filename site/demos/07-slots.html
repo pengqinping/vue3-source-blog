@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 07 · 作用域插槽表格</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">进阶 · Demo 07</span>
+    <h1>作用域插槽表格</h1>
+    <p class="demo-desc">表格结构由子组件管，单元格"长什么样"由父组件通过作用域插槽定制。</p>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="margin-bottom:12px">
+      <span class="label">定制方式：</span>
+      <button class="ghost" @click="mode = 'plain'">默认渲染</button>
+      <button class="ghost" @click="mode = 'styled'">插槽定制状态列</button>
+    </div>
+
+    <data-table :columns="columns" :rows="users" :mode="mode">
+      <template #cell-status="{ value }">
+        <span class="badge" :class="value === 'active' ? 'green' : 'red'">
+          {{ value === 'active' ? '● 在线' : '○ 离线' }}
+        </span>
+      </template>
+      <template #actions="{ row }">
+        <button style="padding:2px 9px" @click="greet(row)">问候</button>
+      </template>
+    </data-table>
+
+    <div class="tip" style="margin-top:12px">
+      子组件用 <code>&lt;slot :name="'cell-'+col.key" :row="row" :value="row[col.key]"&gt;</code> 把数据传出来，
+      父组件用 <code>#cell-status="{ value }"</code> 接收并定制。
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref } = Vue
+
+const DataTable = {
+  props: ['columns', 'rows', 'mode'],
+  emits: [],
+  setup(props, { slots }) {
+    return {}
+  },
+  template: `
+    <table>
+      <thead>
+        <tr>
+          <th v-for="col in columns" :key="col.key">{{ col.label }}</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(row, i) in rows" :key="i">
+          <td v-for="col in columns" :key="col.key">
+            <slot :name="'cell-' + col.key" :row="row" :value="row[col.key]">
+              {{ row[col.key] }}
+            </slot>
+          </td>
+          <td>
+            <slot name="actions" :row="row"></slot>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  `
+}
+
+createApp({
+  components: { DataTable },
+  setup() {
+    const mode = ref('styled')
+    const columns = [
+      { key: 'name', label: '姓名' },
+      { key: 'role', label: '角色' },
+      { key: 'status', label: '状态' }
+    ]
+    const users = ref([
+      { name: '张三', role: '前端', status: 'active' },
+      { name: '李四', role: '后端', status: 'inactive' },
+      { name: '王五', role: '全栈', status: 'active' }
+    ])
+    const greet = (row) => alert(`你好，${row.name}（${row.role}）`)
+    return { mode, columns, users, greet }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

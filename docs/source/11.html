@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="系列终章：一张知识地图串起响应式、编译器、运行时；30+ 道高频面试题按模块归档；给出框架级与业务级的双层性能优化清单，以及 mini-vue 实现路线图。">
+<title>Vue 3 源码系列（11）：性能优化清单与面试考点汇总 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../source/index.html">源码手记</a> / 性能优化与面试考点</div>
+  <div class="article-head source-head">
+    <span class="badge dark">源码</span>
+    <h1>Vue 3 源码系列（11）：性能优化清单与面试考点汇总</h1>
+    <p class="digest">系列终章：一张知识地图串起响应式、编译器、运行时；30+ 道高频面试题按模块归档；给出框架级与业务级的双层性能优化清单，以及 mini-vue 实现路线图。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#一-知识地图">一、知识地图</a><a href="#二-性能优化清单-双层">二、性能优化清单（双层）</a><a href="#三-面试考点汇总-按模块">三、面试考点汇总（按模块）</a><a href="#四-mini-vue-路线图">四、mini-vue 路线图</a><a href="#五-写在最后">五、写在最后</a></aside>
+    <article class="markdown"><p>这是系列的最后一篇。前面 10 篇我们走过了三大模块：响应式、编译器、运行时。终章做三件事：<strong>一张地图收束全系列、一份优化清单落地实战、一份考点清单备考面试</strong>。</p>
+<h1 id="一-知识地图">一、知识地图</h1>
+<p><img src="../assets/diagrams/11-roadmap.png" alt="Vue 3 源码学习地图" loading="lazy"></p>
+<p>回望整个系列的逻辑链条：</p>
+<blockquote><strong>编译器</strong>把模板变成带 patchFlag 的 render 函数 → <strong>运行时</strong>首次渲染时完成依赖收集 → 数据变化 → <strong>响应式</strong>精准通知对应组件的 effect → <strong>调度器</strong>去重排队、父先子后 → <strong>渲染器</strong>按快通道 diff、LIS 最少移动 → DOM 更新。</blockquote>
+<p>每一环都只做必要的事——这就是「框架优化」的总纲。</p>
+<h1 id="二-性能优化清单-双层">二、性能优化清单（双层）</h1>
+<p><strong>框架已经替你做了的（读懂即可，别重复造轮子）</strong>：</p>
+<ul>
+<li>静态提升：纯静态子树只创建一次；</li>
+<li>patchFlag 快通道：diff 只碰编译期标记的动态部分；</li>
+<li>事件缓存：handler 引用稳定，不触发子组件无谓更新；</li>
+<li>双向依赖清理 + version 跳过：响应式层面消灭幽灵重渲染；</li>
+<li>调度队列去重：同 tick 多次修改合并成一次更新。</li>
+</ul>
+<p><strong>你能做的（按性价比排序）</strong>：</p>
+<ol>
+<li><strong>v-once / v-memo</strong>：大块纯静态或计算昂贵的内容交给编译器豁免；</li>
+<li><strong>列表加 key</strong>（唯一稳定标识，别用 index——插入删除时 LIS 优势全被吃掉）；</li>
+<li><strong>精确 watch</strong>：<code class="inline">watch(() =&gt; obj.a.b.c)</code> 替代 deep watch 全量 traverse；</li>
+<li><strong>大列表虚拟滚动</strong>：diff 再快也快不过不渲染；</li>
+<li><strong>shallowRef</strong>：大对象整体替换场景（如表单草稿、缓存对象）跳过深代理；</li>
+<li><strong>组件拆分</strong>：更新粒度从「页面」降到「组件」——响应式按组件收集，粒度越小更新越便宜；</li>
+<li><strong>懒加载</strong>：defineAsyncComponent + 路由懒加载，Suspense 协调 loading。</li>
+</ol>
+<h1 id="三-面试考点汇总-按模块">三、面试考点汇总（按模块）</h1>
+<p><strong>响应式</strong>（01-04 篇）</p>
+<ul>
+<li>Proxy vs defineProperty：新增/删除/索引拦截 + 无初始化递归</li>
+<li>activeSub 机制、为什么要 cleanup（分支切换死依赖）</li>
+<li>3.5 的 Dep/Link 双向链表：O(1) 摘边 + version 跳过</li>
+<li>ref 的 .value 为什么必须存在；computed 的 DIRTY 惰性求值</li>
+<li>watch 三种 flush 的执行时机；nextTick = Promise.then</li>
+</ul>
+<p><strong>编译器</strong>（05-06 篇）</p>
+<ul>
+<li>三步走：parse → transform → codegen</li>
+<li>patchFlag 位标记与 dynamicProps 数组</li>
+<li>Block 的 dynamicChildren：diff 从 O(全树) 到 O(动态节点)</li>
+<li>v-if 编译成三元表达式；v-once/v-memo 的产物差异</li>
+</ul>
+<p><strong>运行时</strong>（07-10 篇）</p>
+<ul>
+<li>patch 分流：type + key 判断复用还是重建</li>
+<li>diff 五步走 + LIS 耐心排序 O(n log n)</li>
+<li>组件更新走调度队列、元素更新同步递归</li>
+<li>mounted 子先父后 / updated 父先子后（入队顺序决定）</li>
+<li>KeepAlive 的 LRU：Map + Set 双结构</li>
+</ul>
+<p><strong>实战开放题</strong></p>
+<ul>
+<li>「为什么手写 render 函数比模板慢？」——没有编译期优化标记</li>
+<li>「怎么让 Vue 更新一个 1000 项的列表？」——key + 虚拟滚动 + 分片渲染</li>
+<li>「Vue 3.5 的 useTemplateRef 为什么能生效？」——模板 ref 收集进 setupContext</li>
+</ul>
+<h1 id="四-mini-vue-路线图">四、mini-vue 路线图</h1>
+<p>如果你想动手造一个自己的 mini-vue（强烈建议，全部素材本系列已备齐），推荐顺序：</p>
+<div class="code-block"><pre><code>第 1 周  reactive + effect + track/trigger        → demos/01、02
+第 2 周  ref + computed + watch + 调度队列         → demos/03、04
+第 3 周  编译器三步走（可以先不做优化标记）         → demos/05
+第 4 周  渲染器 mount/patch + patchFlag 快通道     → demos/06
+第 5 周  keyed diff + LIS                         → demos/07
+第 6 周  组件实例 + 生命周期 + KeepAlive           → demos/08、09</code></pre></div>
+<p>全部跑通后你会拥有一个约 1000 行的 mini-vue——面试时说「我自己实现过 Vue 的响应式和 diff」，和背 10 遍八股文，是两种完全不同的底气。</p>
+<h1 id="五-写在最后">五、写在最后</h1>
+<p>读源码不是为了背 API，而是建立一种「拆解复杂系统」的能力。Vue 3 只有三万行核心代码，却用三个模块的精巧协作支撑了整个生态——<strong>这个范式本身，比任何一个实现细节都值得带走</strong>。</p>
+<blockquote><strong>上一篇</strong>：10《KeepAlive 与 Teleport 源码》｜<strong>系列完结</strong>。配套 demos 与图示见仓库目录。</blockquote><div class="article-nav">
+    <a class="prev" href="../source/10.html">← KeepAlive LRU 缓存</a>
+    <a class="next" href="../guide/index.html">回到入门系列 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

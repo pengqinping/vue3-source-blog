@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="setup 比 created 还早？onMounted 到底做了什么？父子组件 mounted 谁先谁后？本文读 component.ts 与 apiLifecycle.ts 真实源码，附 mini 组件系统运行实录还原生命周期顺序。">
+<title>Vue 3 源码系列（09）：setup 与生命周期的真相 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../source/index.html">源码手记</a> / setup 与生命周期真相</div>
+  <div class="article-head source-head">
+    <span class="badge dark">源码</span>
+    <h1>Vue 3 源码系列（09）：setup 与生命周期的真相</h1>
+    <p class="digest">setup 比 created 还早？onMounted 到底做了什么？父子组件 mounted 谁先谁后？本文读 component.ts 与 apiLifecycle.ts 真实源码，附 mini 组件系统运行实录还原生命周期顺序。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#一-mountcomponent-组件的一生从这里开始">一、mountComponent：组件的一生从这里开始</a><a href="#二-onmounted-的本质-往实例上挂数组">二、onMounted 的本质：往实例上挂数组</a><a href="#三-父子组件顺序-两次面试题的源码答案">三、父子组件顺序：两次面试题的源码答案</a><a href="#四-mini-演示-现场还原">四、mini 演示：现场还原</a><a href="#五-面试考点小结">五、面试考点小结</a></aside>
+    <article class="markdown"><p>三道高频面试题，读完源码就再也不用背了：</p>
+<ol>
+<li><code class="inline">setup</code> 和 <code class="inline">created</code> 谁先执行？</li>
+<li><code class="inline">onMounted</code> 到底做了什么？</li>
+<li>父子组件的 <code class="inline">mounted</code> / <code class="inline">updated</code> 谁先执行？</li>
+</ol>
+<h1 id="一-mountcomponent-组件的一生从这里开始">一、mountComponent：组件的一生从这里开始</h1>
+<p><code class="inline">renderer.ts</code> 的 <code class="inline">mountComponent</code> 流程（对照 07 篇的 patch 分流）：</p>
+<div class="code-block"><pre><code>① createComponentInstance   创建实例（uid 全局递增 → 调度排序的依据）
+② setupComponent            执行 setup()，拿到返回值
+③ setupRenderEffect         用 ReactiveEffect 包住渲染函数 → 数据变化自动重渲染
+④ render 内部 patch         子组件递归走完自己的 ①②③
+⑤ 队列 flush                mounted 钩子统一在 post 阶段执行</code></pre></div>
+<p><strong>setup 比 created 早</strong>的答案就在第 ② 步：选项式 API 的 created 是在 <code class="inline">setupComponent</code> 内部「处理完 setup 之后」再被以钩子形式调用的——setup 在组件创建的最开始执行，它就是组合式 API 替代 beforeCreate/created 的位置。</p>
+<h1 id="二-onmounted-的本质-往实例上挂数组">二、onMounted 的本质：往实例上挂数组</h1>
+<p><code class="inline">packages/runtime-core/src/apiLifecycle.ts</code>（v3.5.46）：</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// apiLifecycle.ts（节选）
+export function injectHook(type, hook, target = currentInstance, prepend = false) {
+  if (target) {
+    const hooks = target[type] || (target[type] = [])   // ★ instance.m = [fn]
+    const wrappedHook = hook.__weh || (hook.__weh = (...args) =&gt; {
+      pauseTracking()                    // 钩子里不做依赖收集
+      const reset = setCurrentInstance(target)   // ★ 执行时恢复 currentInstance
+      const res = callWithAsyncErrorHandling(hook, target, type, args)
+      reset()
+      resetTracking()
+      return res
+    })
+    hooks.push(wrappedHook)              // 按注册顺序入数组
+    return wrappedHook
+  }
+  // target 为空 → 开发环境警告：没有活动实例，钩子永远不会执行
+}</code></pre></div>
+<p>三个关键设计：</p>
+<ul>
+<li><code class="inline">onMounted(fn)</code> 就是把包装后的 fn 存进 <code class="inline">instance.m</code> 数组（<code class="inline">m</code> 是 mounted 的缩写，<code class="inline">bm</code>=beforeMount、<code class="inline">u</code>=updated、<code class="inline">um</code>=unmounted）；</li>
+<li>每个钩子被包了 <strong>with error handling（__weh）</strong>：统一错误处理 + 执行时临时恢复 currentInstance；</li>
+<li><strong>组合式 API 可以注册多个同名钩子</strong>，它们按注册顺序依次执行——因为就是普通数组。</li>
+</ul>
+<p>而这些钩子什么时候执行？在组件渲染后由 <strong>post 队列</strong>（04 篇的 flushPostFlushCbs）统一调用。</p>
+<h1 id="三-父子组件顺序-两次面试题的源码答案">三、父子组件顺序：两次面试题的源码答案</h1>
+<p><strong>mounted：子先父后。</strong> 原因是「入队时机」：父组件 render 过程中递归挂载了子组件，子组件的 mounted 钩子<strong>先</strong>进 post 队列；父组件要等整棵子树挂完，自己的钩子<strong>后</strong>入队。flush 按入队顺序执行 → 子先父后。</p>
+<p><strong>updated：父先子后。</strong> 更新从父组件的渲染 effect 开始（父的 job uid 更小，先执行），patch 自上而下传播触发子组件更新——所以父的 updated 钩子先入队、先执行。</p>
+<p><img src="../assets/diagrams/09-lifecycle.png" alt="父子生命周期时序" loading="lazy"></p>
+<h1 id="四-mini-演示-现场还原">四、mini 演示：现场还原</h1>
+<p><code class="inline">demos/08-mini-lifecycle.mjs</code> 用最小模型复现了上述两个队列机制，运行实录：</p>
+<div class="code-block"><pre><code>▶ 演示 1：首次挂载 —— mounted 谁先执行？
+  [mount] &lt;Parent&gt; setup() 执行
+  [mount] &lt;Parent&gt; render() 生成 vnode
+  [mount] &lt;Child&gt; setup() 执行          ← 父的 render 过程递归挂载子组件
+  [mount] &lt;Child&gt; render() 生成 vnode
+  实际顺序： Child.mounted → Parent.mounted
+  ✅ 子先父后：父的 mounted 必须等整棵子树挂完
+
+▶ 演示 2：父组件状态变化 —— updated 谁先执行？
+  [update] &lt;Parent&gt; 更新 job 执行（uid=0，uid 小的先跑）
+  [update] &lt;Child&gt; 更新 job 执行（uid=1）
+  实际顺序： Parent.updated → Child.updated
+  ✅ 父先子后：更新从父开始，patch 自上而下传播</code></pre></div>
+<h1 id="五-面试考点小结">五、面试考点小结</h1>
+<ol>
+<li><strong>setup 为什么比 created 早？</strong> setup 在实例创建最开始执行；created 是 setup 之后的选项式钩子调用，beforeCreate/created 的职能被 setup 天然覆盖；</li>
+<li><strong>为什么生命周期钩子要用数组？</strong> 组合式 API 允许注册多个同名钩子，按序执行；__weh 包装统一处理错误与实例上下文；</li>
+<li><strong>mounted/updated 顺序为什么相反？</strong> mounted 由「挂载完成」入队（子树先完成），updated 由「更新 job」入队（父 job 先跑）——本质都是<strong>入队顺序决定执行顺序</strong>。</li>
+</ol>
+<blockquote><strong>上一篇</strong>：08《diff 算法与最长递增子序列》｜<strong>下一篇</strong>：10《内置组件：KeepAlive / Teleport / Suspense》</blockquote><div class="article-nav">
+    <a class="prev" href="../source/08.html">← diff 算法与 LIS</a>
+    <a class="next" href="../source/10.html">KeepAlive LRU 缓存 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

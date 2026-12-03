@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 10 · h() 构建动态标题</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">高级 · Demo 10</span>
+    <h1>h() 构建动态标题</h1>
+    <p class="demo-desc">标签名由数据决定——这是模板难以表达、渲染函数轻松搞定的场景。</p>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="margin-bottom:14px">
+      <span class="label">选择标签：</span>
+      <button v-for="tag in tags" :key="tag" class="ghost" :class="{ active: currentTag === tag }"
+              @click="currentTag = tag">{{ tag }}</button>
+      <span class="label" style="margin-left:12px">文字：</span>
+      <input v-model="text">
+      <button @click="color = color === '#42b883' ? '#d8493b' : '#42b883'">换颜色</button>
+    </div>
+
+    <div class="value-box">
+      <div class="label" style="margin-bottom:8px">渲染结果（由 h() 动态生成）：</div>
+      <dynamic-heading :level="currentTag" :text="text" :color="color"></dynamic-heading>
+    </div>
+
+    <div class="hint" style="margin-top:12px">
+      子组件里是 <code>return () => h('h' + level, { style: { color } }, text)</code>——
+      标签名 <code>h1/h2/h3...</code> 完全由 props 决定。
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">h() 生成的虚拟节点（vnode）</h2>
+    <div class="log">
+      <div>type: <span class="hot">'{{ currentTag }}'</span></div>
+      <div>props: <span class="dim">{ style: { color: '{{ color }}' } }</span></div>
+      <div>children: <span class="dim">'{{ text }}'</span></div>
+      <div class="dim">// vnode 是描述 DOM 的普通对象，patch 把它变成真实 DOM</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, h } = Vue
+
+// 用渲染函数实现：标签名由 level 决定
+const DynamicHeading = {
+  props: ['level', 'text', 'color'],
+  setup(props) {
+    // 返回函数 = 渲染函数，闭包捕获 props，props 变化自动重新渲染
+    return () => h('h' + props.level, {
+      style: { color: props.color, margin: '8px 0', fontSize: (32 - props.level * 3) + 'px' }
+    }, props.text || '默认标题')
+  }
+}
+
+createApp({
+  components: { DynamicHeading },
+  setup() {
+    const tags = [1, 2, 3, 4, 5, 6]
+    const currentTag = ref(2)
+    const text = ref('你好，渲染函数！')
+    const color = ref('#42b883')
+    return { tags, currentTag, text, color }
+  }
+}).mount('#app')
+</script>
+<style>
+button.active { background: #1f2329; }
+</style>
+</body>
+</html>

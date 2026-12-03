@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="模板字符串如何变成可执行的 render 函数？本文走完 parse→transform→codegen 全链路：AST 长什么样、transform 做了什么、编译产物长什么样，附 100 行 mini 编译器跑通演示。">
+<title>Vue 3 源码系列（05）：编译器三步走，模板变函数 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../source/index.html">源码手记</a> / 编译器三步走</div>
+  <div class="article-head source-head">
+    <span class="badge dark">源码</span>
+    <h1>Vue 3 源码系列（05）：编译器三步走，模板变函数</h1>
+    <p class="digest">模板字符串如何变成可执行的 render 函数？本文走完 parse→transform→codegen 全链路：AST 长什么样、transform 做了什么、编译产物长什么样，附 100 行 mini 编译器跑通演示。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#一-三步走总览">一、三步走总览</a><a href="#二-parse-从字符串到-ast">二、parse：从字符串到 AST</a><a href="#三-transform-加工-ast-的流水线工厂">三、transform：加工 AST 的流水线工厂</a><a href="#四-codegen-ast-变回字符串">四、codegen：AST 变回字符串</a><a href="#五-mini-编译器-100-行跑通全链路">五、mini 编译器：100 行跑通全链路</a><a href="#六-面试考点小结">六、面试考点小结</a></aside>
+    <article class="markdown"><p>很多人写过 Vue 却没见过编译产物。先看一段真模板：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;div id="app"&gt;
+  &lt;p&gt;静态文字，永远不变&lt;/p&gt;
+  &lt;p&gt;你好，{{ name }}&lt;/p&gt;
+&lt;/div&gt;</code></pre></div>
+<p>它最终会变成一段<strong>纯 JavaScript</strong>（真实的 Vue 编译产物，可在 Vue 官网 SFC Playground 里验证）：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const _hoisted_1 = /*#__PURE__*/ createElementVNode("p", null, "静态文字，永远不变")
+
+function render(_ctx) {
+  return createElementVNode("div", { id: "app" }, [
+    _hoisted_1,                                            // 静态：直接复用常量
+    createElementVNode("p", null, "你好，" + _toDisplayString(_ctx.name), 1 /* TEXT */)
+  ])
+}</code></pre></div>
+<p>注意第二处和第一处的差别：<strong>静态节点被提到了函数外面（只创建一次），动态节点被打上了 <code class="inline">1</code>（TEXT 标记）</strong>。整个编译器的本职工作，就是尽一切可能把「运行时要判断的事」提前到「编译时」。本文拆解这条流水线。</p>
+<h1 id="一-三步走总览">一、三步走总览</h1>
+<p>编译器入口在 <code class="inline">packages/compiler-core/src/compile.ts</code>，核心就三行：</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// compile.ts（v3.5.46，节选）
+const ast = parse(source, options)                     // ① 字符串 → AST
+transform(ast, options)                                // ② AST → 优化 AST
+return generate(ast, options)                          // ③ AST → 代码字符串</code></pre></div>
+<p><img src="../assets/diagrams/05-compiler.png" alt="编译器流水线" loading="lazy"></p>
+<h1 id="二-parse-从字符串到-ast">二、parse：从字符串到 AST</h1>
+<p><code class="inline">packages/compiler-core/src/parser.ts</code> 的 <code class="inline">baseParse</code>（L1035）基于状态机 + 词法扫描：逐字符消费模板，遇到 <code class="inline">&lt;</code> 进入标签模式，识别开始标签/结束标签/属性/文本/插值，用栈维护嵌套层级，最终产出：</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// AST 上的关键节点类型（ast.ts）
+interface ElementNode { type: NodeTypes.ELEMENT, tag, props, children, ... }
+interface InterpolationNode { type: NodeTypes.INTERPOLATION, content }  // {{ name }}
+interface TextNode { type: NodeTypes.TEXT, content }</code></pre></div>
+<p>AST 只是「结构化描述」——此时它还不知道谁是静态的、谁是动态的，更没有任何优化信息。</p>
+<h1 id="三-transform-加工-ast-的流水线工厂">三、transform：加工 AST 的流水线工厂</h1>
+<p><code class="inline">packages/compiler-core/src/transform.ts</code> 的 <code class="inline">transform</code> 是一个<strong>插件体系</strong>：它递归遍历 AST，对每个节点依次调用一串 transformer：</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// transform.ts L334（节选）
+export function transform(root, options) {
+  const context = createTransformContext(root, options)
+  traverseNode(root, context)          // 深度优先遍历，每个节点进出时调用插件
+}</code></pre></div>
+<p>Vue 内置的核心插件（都在 <code class="inline">transforms/</code> 目录）：</p>
+<div class="table-wrap"><table><thead><tr><th>插件</th><th>干什么</th></tr></thead><tbody><tr><td><code class="inline">transformElement</code></td><td>给动态节点计算 patchFlag、收集 dynamicPropNames</td></tr><tr><td><code class="inline">transformHoist</code></td><td>静态提升：整个无动态内容的子树移出 render</td></tr><tr><td><code class="inline">transformExpression</code></td><td>把模板里的 <code class="inline">{{ name }}</code> 转成 <code class="inline">_ctx.name</code></td></tr><tr><td><code class="inline">vIf</code> / <code class="inline">vFor</code></td><td>指令转译成条件表达式 / 循环函数</td></tr><tr><td><code class="inline">cacheHandlers</code></td><td>事件缓存（下一篇详讲）</td></tr></tbody></table></div>
+<p>patchFlag 的赋值逻辑就在 <code class="inline">transformElement.ts</code>（L101 起）：先初始化 <code class="inline">patchFlag = 0</code>，再根据 props 和 children 里出现的动态内容做<strong>位或叠加</strong>：</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// transformElement.ts（节选）
+let patchFlag: VNodeCall['patchFlag'] | 0 = 0
+// ...分析 props 与 children
+if (dynamicPropNames) patchFlag |= PatchFlags.PROPS       // 8
+if (动态文字)           patchFlag |= PatchFlags.TEXT       // 1</code></pre></div>
+<h1 id="四-codegen-ast-变回字符串">四、codegen：AST 变回字符串</h1>
+<p><code class="inline">packages/compiler-core/src/codegen.ts</code> 的 <code class="inline">generate</code> 深度优先递归 AST，拼接代码字符串：</p>
+<ul>
+<li>静态节点 → 输出为 <code class="inline">_hoisted_N</code> 常量引用；</li>
+<li>动态节点 → <code class="inline">createElementVNode(tag, props, children, patchFlag)</code>；</li>
+<li>插值 → <code class="inline">_toDisplayString(_ctx.xxx)</code>；</li>
+<li>v-if/v-for → 三元表达式 / 循环函数。</li>
+</ul>
+<p>最后统一输出成一段合法 JS 源码。<strong>编译器的全部输出就是这个字符串</strong>——运行时那头拿着它 eval 或直接当函数用。</p>
+<h1 id="五-mini-编译器-100-行跑通全链路">五、mini 编译器：100 行跑通全链路</h1>
+<p>手写版（<code class="inline">demos/05-mini-compiler.mjs</code>）完整复现了三步走，运行实录：</p>
+<div class="code-block"><pre><code>▶ 第 2 步 transform
+  静态提升节点数：1（运行时只创建一次，反复复用）
+  &lt;p&gt; → patchFlag=0, isStatic=true   ← 静态文字
+  &lt;p&gt; → patchFlag=1, isStatic=false  ← 只有文字动态
+  &lt;span&gt; → patchFlag=0, v-if=true
+
+▶ 第 3 步 codegen：AST → render 函数源码
+const _hoisted_0 = /* 静态提升 */ h("p", null, [t("静态文字，永远不变")])
+function render(ctx) {
+  return h("div", { "id": "app" }, [
+    _hoisted_0,
+    h("p", null, [t("你好，"), t(ctx.name)], 1),
+    ...(ctx.ok ? [h("span", null, [t("动态开关")])] : [])   ← v-if 编译成三元
+  ])
+}
+
+▶ 第 4 步：eval 生成代码，跑起来
+  ctx = { ok: true }  → 渲染出 span
+  ctx = { ok: false } → span 消失（编译产物层面就没了这个分支）</code></pre></div>
+<p><strong>100 行实现里，和真实源码结构完全对应</strong>：parse 用栈维护层级、transform 遍历打标、codegen 递归生成。</p>
+<h1 id="六-面试考点小结">六、面试考点小结</h1>
+<ol>
+<li><strong>Vue 3 编译器输出什么？</strong> 一个带优化标记的 render 函数（patchFlag、静态提升、dynamicProps 数组）；</li>
+<li><strong>AST 是什么？</strong> 用 JS 对象描述模板结构，parse 产出、transform 加工、codegen 消费；</li>
+<li><strong>v-if 在编译产物里是什么？</strong> 三元表达式；v-for 是循环函数——它们在编译时就消失了。</li>
+</ol>
+<blockquote><strong>上一篇</strong>：04《watch、nextTick 与调度器》｜<strong>下一篇</strong>：06《patchFlag 与 Block：Vue 3 快的真相》</blockquote><div class="article-nav">
+    <a class="prev" href="../source/04.html">← watch 与调度器</a>
+    <a class="next" href="../source/06.html">patchFlag 与 Block →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="插值和指令是 Vue 模板的全部动词。逐个拆解 v-bind、v-if、v-for、v-on、v-model，让你能读懂任何 Vue 模板。">
+<title>入门 02 · 模板语法与指令 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../guide/index.html">入门到高级</a> / 模板语法与指令</div>
+  <div class="article-head">
+    <span class="badge green">基础</span>
+    <h1>入门 02 · 模板语法与指令</h1>
+    <p class="digest">插值和指令是 Vue 模板的全部动词。逐个拆解 v-bind、v-if、v-for、v-on、v-model，让你能读懂任何 Vue 模板。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#模板-html-两种特殊语法">模板 = HTML + 两种特殊语法</a><a href="#插值-里能写什么">插值：{{ }} 里能写什么</a><a href="#v-bind-把数据绑定到属性">v-bind：把数据绑定到属性</a><a href="#v-if-v-show-条件显示">v-if / v-show：条件显示</a><a href="#v-for-循环渲染">v-for：循环渲染</a><a href="#v-on-监听事件">v-on：监听事件</a><a href="#v-model-双向绑定的语法糖">v-model：双向绑定的语法糖</a><a href="#一图速查">一图速查</a><a href="#小结">小结</a></aside>
+    <article class="markdown"><h2 id="模板-html-两种特殊语法">模板 = HTML + 两种特殊语法</h2>
+<p>Vue 的模板就是普通 HTML，只多了两类东西：</p>
+<ol>
+<li><strong>插值</strong> <code class="inline">{{ }}</code>：把数据文本插进页面；</li>
+<li><strong>指令</strong> <code class="inline">v-</code> 开头：给元素加上特殊行为。</li>
+</ol>
+<p>除此之外都是原生 HTML。这就是 Vue 模板易学的原因——你已有的 HTML 知识全部有效。</p>
+<h2 id="插值-里能写什么">插值：{{ }} 里能写什么</h2>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;p&gt;{{ message }}&lt;/p&gt;              &lt;!-- 变量 --&gt;
+&lt;p&gt;{{ count + 1 }}&lt;/p&gt;            &lt;!-- 表达式 --&gt;
+&lt;p&gt;{{ ok ? '是' : '否' }}&lt;/p&gt;      &lt;!-- 三元 --&gt;
+&lt;p&gt;{{ message.split('').reverse().join('') }}&lt;/p&gt;  &lt;!-- 方法调用 --&gt;</code></pre></div>
+<p><code class="inline">{{ }}</code> 里可以写<strong>任意 JavaScript 表达式</strong>，但只能有一个表达式，不能写语句（如 <code class="inline">if</code>、变量声明）。</p>
+<blockquote>插值输出的永远是纯文本。想输出 HTML，要用 <code class="inline">v-html</code>（但注意 XSS 风险，永远不要渲染用户输入）。</blockquote>
+<h2 id="v-bind-把数据绑定到属性">v-bind：把数据绑定到属性</h2>
+<p>插值管的是"标签之间的文字"，而 <code class="inline">v-bind</code> 管的是"标签上的属性"：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;!-- 完整写法 --&gt;
+&lt;img v-bind:src="avatarUrl" v-bind:alt="userName"&gt;
+
+&lt;!-- 简写：一个冒号 --&gt;
+&lt;img :src="avatarUrl" :alt="userName"&gt;</code></pre></div>
+<p>不只是 <code class="inline">src</code>，任何属性都能绑：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;button :disabled="isLoading" :class="{ active: isActive }" :style="{ color: textColor }"&gt;
+  提交
+&lt;/button&gt;</code></pre></div>
+<ul>
+<li><code class="inline">:disabled="isLoading"</code>：<code class="inline">isLoading</code> 为 true 时按钮禁用；</li>
+<li><code class="inline">:class="{ active: isActive }"</code>：<code class="inline">isActive</code> 为 true 时加上 <code class="inline">active</code> 类；</li>
+<li><code class="inline">:style="{ color: textColor }"</code>：动态设置样式。</li>
+</ul>
+<p><strong>class 和 style 的对象写法是高频技巧</strong>——键是要加的类/样式，值是布尔或数据，非常直观。</p>
+<h2 id="v-if-v-show-条件显示">v-if / v-show：条件显示</h2>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;p v-if="score &gt;= 90"&gt;优秀&lt;/p&gt;
+&lt;p v-else-if="score &gt;= 60"&gt;及格&lt;/p&gt;
+&lt;p v-else&gt;不及格&lt;/p&gt;</code></pre></div>
+<p><code class="inline">v-if</code> 是真正的"创建/销毁"元素——条件为 false 时元素根本不在 DOM 里。</p>
+<p><code class="inline">v-show</code> 则只是切换 <code class="inline">display: none</code>：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;p v-show="isVisible"&gt;这段可能看不见&lt;/p&gt;</code></pre></div>
+<div class="table-wrap"><table><thead><tr><th>对比</th><th>v-if</th><th>v-show</th></tr></thead><tbody><tr><td>机制</td><td>创建/销毁 DOM</td><td>切换 display</td></tr><tr><td>切换开销</td><td>高</td><td>低</td></tr><tr><td>初始渲染</td><td>条件 false 时更省</td><td>无论条件都要渲染</td></tr><tr><td>适用</td><td>很少切换</td><td>频繁切换</td></tr></tbody></table></div>
+<blockquote><code class="inline">v-if</code> 和 <code class="inline">v-for</code> 用在同一元素时，<code class="inline">v-if</code> 优先级更高（Vue 3），意味着 <code class="inline">v-if</code> 里拿不到 <code class="inline">v-for</code> 的变量——这是个经典坑。</blockquote>
+<h2 id="v-for-循环渲染">v-for：循环渲染</h2>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;ul&gt;
+  &lt;li v-for="(item, index) in items" :key="item.id"&gt;
+    {{ index + 1 }}. {{ item.name }}
+  &lt;/li&gt;
+&lt;/ul&gt;</code></pre></div>
+<ul>
+<li><code class="inline">item</code> 是当前项，<code class="inline">index</code> 是下标（从 0 开始）；</li>
+<li><code class="inline">:key</code> 是<strong>必须加</strong>的——它给每个节点一个唯一身份，Vue 靠它高效复用 DOM。</li>
+</ul>
+<p>遍历对象也很常见：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;li v-for="(value, key, index) in user"&gt;
+  {{ index }}. {{ key }}: {{ value }}
+&lt;/li&gt;</code></pre></div>
+<p><strong>为什么 key 这么重要？</strong> 当列表顺序变化（插入、删除、排序）时，Vue 靠 key 认出"哪个节点还是原来那个"，避免错误复用。这就是为什么不能用 index 当 key（插入一项后所有 index 都变了）。这个机制在源码系列 08《diff 算法与 LIS》里有完整拆解。</p>
+<h2 id="v-on-监听事件">v-on：监听事件</h2>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;button v-on:click="handleClick"&gt;点我&lt;/button&gt;
+&lt;button @click="handleClick"&gt;点我（简写）&lt;/button&gt;</code></pre></div>
+<p>事件修饰符能省掉大量样板代码：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;form @submit.prevent="onSubmit"&gt;      &lt;!-- 阻止默认提交 --&gt;
+&lt;button @click.stop="onClick"&gt;          &lt;!-- 阻止冒泡 --&gt;
+&lt;input @keyup.enter="onEnter"&gt;          &lt;!-- 回车才触发 --&gt;
+&lt;div @click.once="onOnce"&gt;              &lt;!-- 只触发一次 --&gt;</code></pre></div>
+<p>常用修饰符：<code class="inline">.prevent</code>（阻止默认行为）、<code class="inline">.stop</code>（阻止冒泡）、<code class="inline">.self</code>（只在自身触发）、<code class="inline">.once</code>（只触发一次）、<code class="inline">.enter</code> 等按键修饰符。</p>
+<h2 id="v-model-双向绑定的语法糖">v-model：双向绑定的语法糖</h2>
+<p>这是最"魔法"的指令。表单输入和数据的双向同步，一行搞定：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input v-model="message"&gt;
+&lt;p&gt;你输入的是：{{ message }}&lt;/p&gt;</code></pre></div>
+<p>它其实是两个东西的合体：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;!-- v-model="message" 等价于： --&gt;
+&lt;input
+  :value="message"
+  @input="message = $event.target.value"
+&gt;</code></pre></div>
+<p>即"把数据绑到 value" + "输入时把新值写回数据"。理解了这个等价关系，v-model 就不再神秘。</p>
+<p><code class="inline">v-model</code> 在不同控件上表现不同：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input v-model="text"&gt;                    &lt;!-- 文本 --&gt;
+&lt;textarea v-model="text"&gt;                 &lt;!-- 多行文本 --&gt;
+&lt;input type="checkbox" v-model="checked"&gt; &lt;!-- 复选框 → boolean --&gt;
+&lt;input type="checkbox" v-model="hobbies" value="reading"&gt;  &lt;!-- 多个复选框 → 数组 --&gt;
+&lt;select v-model="selected"&gt;               &lt;!-- 下拉 → 选中的 value --&gt;</code></pre></div>
+<p>修饰符也很好用：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input v-model.trim="name"&gt;     &lt;!-- 自动 trim --&gt;
+&lt;input v-model.number="age"&gt;    &lt;!-- 自动转数字 --&gt;
+&lt;input v-model.lazy="msg"&gt;      &lt;!-- 失焦才同步 --&gt;</code></pre></div>
+<h2 id="一图速查">一图速查</h2>
+<div class="table-wrap"><table><thead><tr><th>指令</th><th>作用</th><th>简写</th></tr></thead><tbody><tr><td><code class="inline">v-bind</code></td><td>绑定属性</td><td><code class="inline">:</code></td></tr><tr><td><code class="inline">v-on</code></td><td>绑定事件</td><td><code class="inline">@</code></td></tr><tr><td><code class="inline">v-if</code></td><td>条件渲染</td><td>—</td></tr><tr><td><code class="inline">v-show</code></td><td>显示切换</td><td>—</td></tr><tr><td><code class="inline">v-for</code></td><td>列表渲染</td><td>—</td></tr><tr><td><code class="inline">v-model</code></td><td>双向绑定</td><td>—</td></tr><tr><td><code class="inline">v-html</code></td><td>输出 HTML</td><td>—</td></tr></tbody></table></div>
+<h2 id="小结">小结</h2>
+<p>插值和指令构成了 Vue 模板的全部词汇。真正要记住的只有一件事：<strong>指令是"数据变化时如何更新 DOM"的声明</strong>。你描述规则，Vue 负责执行。</p>
+<p>右边的 Demo 把这些指令放进了同一个实验室——改数据、点按钮，观察每条指令的效果。</p>
+<blockquote><strong>衔接源码系列</strong>：<code class="inline">v-model</code> 在组件上如何工作？编译器把模板编译成什么？见源码手记 05《编译器三步走》，那里会把 <code class="inline">v-model</code> 展开成真实的 render 函数。</blockquote><section class="demo-section">
+    <div class="demo-head"><h2>动手试试 · 指令互动实验室</h2><a class="demo-open" href="../demos/02-directives.html" target="_blank" rel="noopener">全屏打开 ↗</a></div>
+    <iframe class="demo-frame" src="../demos/02-directives.html" title="指令互动实验室" loading="lazy"></iframe>
+    <p class="demo-tip">这是一个真实 Vue 3 驱动的交互页面，可以直接点击、输入观察效果。</p>
+  </section><div class="article-nav">
+    <a class="prev" href="../guide/01-vue-first-app.html">← 第一个 Vue 应用</a>
+    <a class="next" href="../guide/03-reactive.html">响应式：ref 与 reactive →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

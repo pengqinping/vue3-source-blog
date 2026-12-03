@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="为什么 ref 必须带 .value？computed 到底什么时候重算？本文读 v3.5.46 真实源码：RefImpl 的 get/set 拦截、ComputedRefImpl 的 DIRTY 标记机制，附可运行 mini 实现。">
+<title>Vue 3 源码系列（03）：ref/computed 缓存真相 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../source/index.html">源码手记</a> / ref/computed 缓存真相</div>
+  <div class="article-head source-head">
+    <span class="badge dark">源码</span>
+    <h1>Vue 3 源码系列（03）：ref/computed 缓存真相</h1>
+    <p class="digest">为什么 ref 必须带 .value？computed 到底什么时候重算？本文读 v3.5.46 真实源码：RefImpl 的 get/set 拦截、ComputedRefImpl 的 DIRTY 标记机制，附可运行 mini 实现。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#一-为什么-ref-必须有-value">一、为什么 ref 必须有 .value</a><a href="#二-computed-不是缓存了-getter-而是-标记脏">二、computed：不是缓存了 getter，而是「标记脏」</a><a href="#三-手写-mini-ref-computed">三、手写 mini ref + computed</a><a href="#四-面试考点小结">四、面试考点小结</a></aside>
+    <article class="markdown"><h1 id="一-为什么-ref-必须有-value">一、为什么 ref 必须有 .value</h1>
+<p>上一篇我们讲清了：响应式的本质是「读写时有人拦得住」。Proxy 能拦对象的属性读写，可<strong>原始值（number、string、boolean）根本没有属性可拦</strong>：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>let count = 0
+count = 1   // 谁也拦不住，这是纯粹的内存赋值</code></pre></div>
+<p>唯一的办法是把原始值<strong>包成对象</strong>，给这个对象一个 <code class="inline">value</code> 属性——读写 <code class="inline">.value</code> 就是读写对象属性，天然存在拦截点。这就是 <code class="inline">RefImpl</code> 的全部动机。</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// reactivity/src/ref.ts（v3.5.46，节选）
+class RefImpl&lt;T = any&gt; {
+  _value: T
+  private _rawValue: T
+  dep: Dep = new Dep()          // 和 Proxy 的 get/set 拦截一样：每个 ref 一份依赖
+
+  constructor(value: T, isShallow: boolean) {
+    this._rawValue = isShallow ? value : toRaw(value)
+    this._value = isShallow ? value : toReactive(value)   // ★ 对象值自动变 reactive
+  }
+
+  get value() {
+    this.dep.track()            // ★ 读 .value = track
+    return this._value
+  }
+
+  set value(newValue) {
+    newValue = /* shallow 或 readonly 时直存 */ toRaw(newValue)
+    if (hasChanged(newValue, oldValue)) {                 // ★ 值变了才触发
+      this._rawValue = newValue
+      this._value = useDirectValue ? newValue : toReactive(newValue)
+      this.dep.trigger()        // ★ 写 .value = trigger
+    }
+  }
+}</code></pre></div>
+<p>三个高频误区一次说清：</p>
+<ol>
+<li><strong><code class="inline">.value</code> 不是语法糖，是拦截点本身</strong>——丢了 <code class="inline">.value</code> 就丢回了「拦不住的原始赋值」；</li>
+<li><strong>给 ref 一个对象，对象自动被 reactive 包一层</strong>（<code class="inline">toReactive</code>），所以 <code class="inline">ref({a:1}).value.a</code> 也是响应式的；</li>
+<li><strong>同一逻辑在模板里不用 <code class="inline">.value</code></strong>：模板编译产物的 <code class="inline">ctx.count</code> 实际经过 proxyRefs 解包，模板是另一层拦截。</li>
+</ol>
+<h1 id="二-computed-不是缓存了-getter-而是-标记脏">二、computed：不是缓存了 getter，而是「标记脏」</h1>
+<p>很多人把 computed 理解成「计算完存起来」，源码里的机制更精妙：<strong>依赖变化时只打一个脏标记（DIRTY），有人来读才真正重算</strong>。</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// reactivity/src/computed.ts（v3.5.46，节选）
+export class ComputedRefImpl&lt;T = any&gt; implements Subscriber {
+  flags: EffectFlags = EffectFlags.DIRTY
+
+  // 依赖它的 dep 发生变化时，通知入口不是重跑，而是——
+  notify(): true | void {
+    this.flags |= EffectFlags.DIRTY    // ★ 只标记脏，不计算
+    batch(this, true)                  // 把「标脏」向上游传播
+  }
+
+  get value(): T {
+    this.dep.track()                   // 谁在读 computed？也记下来
+    refreshComputed(this)              // ★ 脏了才重算，不脏直接给缓存
+    return this._value
+  }
+}</code></pre></div>
+<p><code class="inline">refreshComputed</code>（effect.ts）会检查 flags：只有 <code class="inline">DIRTY</code> 时才执行 getter；计算完后 3.5 还会对比 <strong>version 版本号</strong>——如果这次重算的结果没引起依赖版本变化，连下游的 effect 都不用通知。这就是 computed 链条（computed 依赖 computed）也能精准传播的原因。</p>
+<p><img src="../assets/diagrams/03-computed.png" alt="computed 惰性求值流程" loading="lazy"></p>
+<h1 id="三-手写-mini-ref-computed">三、手写 mini ref + computed</h1>
+<p>完整代码 <code class="inline">demos/03-mini-ref-computed.mjs</code>（60 行版，用简化 Set 模拟 dep）。运行实录：</p>
+<div class="code-block"><pre><code>▶ 演示 1：ref —— 原始值只有 .value 能当「属性」读写，才拦得住
+  effect#0 看到 count.value = 0
+  执行 count.value = 1：
+  effect#0 看到 count.value = 1
+  执行 count.value = 1（值没变，不应触发）：
+  ✅ 值未变化，无重跑
+
+▶ 演示 2：computed —— 惰性 + 缓存
+  创建 computed 但还没读 —— 注意：上面没有「重新计算中」
+  第一次读 double.value：
+    [computed] 重新计算中…
+  double.value = 2
+  第二次读 double.value（缓存生效）：
+  double.value = 2
+
+▶ 演示 3：computed 的「标记脏」—— 改依赖，只标记不立刻算
+  执行 num.value = 10（double 标记为脏，但还没重算）：
+  再读 double.value 才真正重算：
+    [computed] 重新计算中…
+  double.value = 20</code></pre></div>
+<p>「创建时不算、改了只标脏、读了才重算」——这三行输出就是 computed 的设计哲学。</p>
+<h1 id="四-面试考点小结">四、面试考点小结</h1>
+<ol>
+<li><strong>ref 和 reactive 怎么选？</strong> reactive 适合对象聚合；原始值、跨模块传递、需要整体替换的场景必须 ref（reactive 的对象无法整体替换——Proxy 没法换 target）；</li>
+<li><strong>computed 为什么不能写异步/副作用？</strong> 它是惰性求值的：没人读就不算，写副作用会永远不知道何时执行；</li>
+<li><strong>computed 缓存失效的条件？</strong> 依赖变化 → DIRTY；下次有人读才重算；重算结果没变（3.5 version 对比）则不惊动下游。</li>
+</ol>
+<blockquote><strong>上一篇</strong>：02《effect 与依赖收集的心脏》｜<strong>下一篇</strong>：04《watch、nextTick 与调度器》——同一个 tick 改三次数据，回调为什么只跑一次？</blockquote><div class="article-nav">
+    <a class="prev" href="../source/02.html">← effect 与依赖收集的心脏</a>
+    <a class="next" href="../source/04.html">watch 与调度器 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

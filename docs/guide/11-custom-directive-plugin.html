@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="用 v-focus、v-copy 等自定义指令封装 DOM 操作，用插件把组件和指令打包分发。这是进阶到&quot;造轮子&quot;的必经之路。">
+<title>入门 11 · 自定义指令与插件 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../guide/index.html">入门到高级</a> / 自定义指令与插件</div>
+  <div class="article-head">
+    <span class="badge purple">高级</span>
+    <h1>入门 11 · 自定义指令与插件</h1>
+    <p class="digest">用 v-focus、v-copy 等自定义指令封装 DOM 操作，用插件把组件和指令打包分发。这是进阶到&quot;造轮子&quot;的必经之路。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#指令是什么">指令是什么</a><a href="#注册一个自定义指令">注册一个自定义指令</a><a href="#指令的生命周期钩子">指令的生命周期钩子</a><a href="#binding-参数详解">binding 参数详解</a><a href="#实战-v-copy-一键复制">实战：v-copy 一键复制</a><a href="#实战-v-lazy-图片懒加载">实战：v-lazy 图片懒加载</a><a href="#实战-带参数的-v-tooltip">实战：带参数的 v-tooltip</a><a href="#指令-vs-组件">指令 vs 组件</a><a href="#插件-打包分发">插件：打包分发</a><a href="#小结">小结</a></aside>
+    <article class="markdown"><h2 id="指令是什么">指令是什么</h2>
+<p>指令是带 <code class="inline">v-</code> 前缀的特殊属性，本质是<strong>对 DOM 的底层操作封装</strong>。内置的 <code class="inline">v-if</code>、<code class="inline">v-for</code>、<code class="inline">v-model</code> 都是指令。</p>
+<p>当内置指令不够用时，可以自己造。什么时候需要自定义指令？</p>
+<blockquote><strong>当逻辑需要直接操作 DOM，且不值得抽象成组件时。</strong></blockquote>
+<p>比如：自动聚焦输入框、点击复制、水波纹效果、图片懒加载、拖拽——这些都是 DOM 层面的操作。</p>
+<h2 id="注册一个自定义指令">注册一个自定义指令</h2>
+<p>全局注册：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const app = createApp(App)
+
+app.directive('focus', {
+  mounted(el) {
+    el.focus()   // 元素挂载到 DOM 时聚焦
+  }
+})</code></pre></div>
+<p>使用：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input v-focus&gt;</code></pre></div>
+<p>局部注册（组件内）：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const MyComponent = {
+  directives: { focus: focusDirective },
+  template: `&lt;input v-focus&gt;`
+}</code></pre></div>
+<h2 id="指令的生命周期钩子">指令的生命周期钩子</h2>
+<p>指令对象可以定义多个钩子，对应元素的不同阶段：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('myDir', {
+  created(el, binding, vnode) {
+    // 元素创建后，属性还未应用
+  },
+  beforeMount(el, binding, vnode) {
+    // 挂载前
+  },
+  mounted(el, binding, vnode) {
+    // ✅ 挂载后——最常用，元素已在 DOM 中
+  },
+  beforeUpdate(el, binding, vnode, prevVnode) {
+    // 组件更新前
+  },
+  updated(el, binding, vnode, prevVnode) {
+    // 组件更新后
+  },
+  beforeUnmount(el, binding, vnode) {
+    // 卸载前
+  },
+  unmounted(el, binding, vnode) {
+    // ✅ 卸载后——在这里清理资源
+  }
+})</code></pre></div>
+<p>最常用的是 <code class="inline">mounted</code>（初始化）和 <code class="inline">unmounted</code>（清理）。</p>
+<h2 id="binding-参数详解">binding 参数详解</h2>
+<p>钩子函数第二个参数 <code class="inline">binding</code> 携带指令的所有信息：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;div v-my-dir:arg.modifier="value"&gt;&lt;/div&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">js</div><pre><code>mounted(el, binding) {
+  binding.value      // "value" —— 表达式的值
+  binding.oldValue   // 旧值（更新时才有）
+  binding.arg        // "arg" —— 冒号后的参数
+  binding.modifiers  // { modifier: true } —— 点号修饰符
+  binding.instance   // 使用指令的组件实例
+  binding.dir        // 指令定义对象
+}</code></pre></div>
+<h3 id="实战-v-color">实战：v-color</h3>
+<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('color', {
+  mounted(el, binding) {
+    el.style.color = binding.value
+  },
+  updated(el, binding) {
+    el.style.color = binding.value   // 值变了要更新
+  }
+})</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;p v-color="'red'"&gt;红字&lt;/p&gt;
+&lt;p v-color="dynamicColor"&gt;动态颜色&lt;/p&gt;</code></pre></div>
+<p><strong>mounted 和 updated 写同样的逻辑？</strong> Vue 提供了函数简写形式，会自动在 mounted 和 updated 都调用：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('color', (el, binding) =&gt; {
+  el.style.color = binding.value
+})</code></pre></div>
+<h2 id="实战-v-copy-一键复制">实战：v-copy 一键复制</h2>
+<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('copy', {
+  mounted(el, binding) {
+    el.addEventListener('click', async () =&gt; {
+      const text = binding.value || el.textContent
+      await navigator.clipboard.writeText(text)
+      // 给个反馈
+      const old = el.textContent
+      el.textContent = '已复制!'
+      setTimeout(() =&gt; { el.textContent = old }, 1500)
+    })
+  }
+})</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;button v-copy="shareUrl"&gt;复制链接&lt;/button&gt;</code></pre></div>
+<h2 id="实战-v-lazy-图片懒加载">实战：v-lazy 图片懒加载</h2>
+<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('lazy', {
+  mounted(el, binding) {
+    const observer = new IntersectionObserver((entries) =&gt; {
+      if (entries[0].isIntersecting) {
+        el.src = binding.value          // 进入视口才加载真实图片
+        observer.unobserve(el)
+      }
+    })
+    observer.observe(el)
+    el._observer = observer   // 存起来，卸载时清理
+  },
+  unmounted(el) {
+    el._observer?.disconnect()
+  }
+})</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;img v-lazy="imageUrl" placeholder="加载中..."&gt;</code></pre></div>
+<p>这个例子展示了<strong>为什么要在 unmounted 里清理</strong>——IntersectionObserver 不清理会一直占用资源。</p>
+<h2 id="实战-带参数的-v-tooltip">实战：带参数的 v-tooltip</h2>
+<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('tooltip', {
+  mounted(el, binding) {
+    const tip = document.createElement('div')
+    tip.className = 'tooltip'
+    tip.textContent = binding.value        // 提示文字
+    tip.dataset.position = binding.arg || 'top'   // 位置参数
+    document.body.appendChild(tip)
+
+    el._tooltip = tip
+    el._show = () =&gt; { tip.style.display = 'block' }
+    el._hide = () =&gt; { tip.style.display = 'none' }
+    el.addEventListener('mouseenter', el._show)
+    el.addEventListener('mouseleave', el._hide)
+  },
+  unmounted(el) {
+    el.removeEventListener('mouseenter', el._show)
+    el.removeEventListener('mouseleave', el._hide)
+    el._tooltip?.remove()
+  }
+})</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;button v-tooltip.top="'保存文件'"&gt;保存&lt;/button&gt;</code></pre></div>
+<h2 id="指令-vs-组件">指令 vs 组件</h2>
+<p>什么时候用指令，什么时候用组件？</p>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>用什么</th></tr></thead><tbody><tr><td>需要模板和复杂结构</td><td>组件</td></tr><tr><td>单一 DOM 操作（聚焦、复制）</td><td>指令</td></tr><tr><td>需要在多个元素上复用 DOM 行为</td><td>指令</td></tr><tr><td>有独立的状态和生命周期</td><td>组件</td></tr></tbody></table></div>
+<p><strong>经验</strong>：如果一段逻辑"寄生"在元素上，用指令；如果它"是一个东西"，用组件。</p>
+<h2 id="插件-打包分发">插件：打包分发</h2>
+<p>插件（plugin）是用来给 Vue 应用添加全局功能的机制。一个插件可以是：</p>
+<ul>
+<li>一组全局组件；</li>
+<li>一组全局指令；</li>
+<li>一个 <code class="inline">app.config.globalProperties</code> 上的方法；</li>
+<li>以上任意组合。</li>
+</ul>
+<p>插件就是一个有 <code class="inline">install</code> 方法的对象：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// my-plugin.js
+export const MyPlugin = {
+  install(app, options) {
+    // 1. 注册全局组件
+    app.component('MyButton', MyButton)
+
+    // 2. 注册全局指令
+    app.directive('focus', focusDirective)
+
+    // 3. 添加全局方法
+    app.config.globalProperties.$hello = () =&gt; '你好'
+  }
+}</code></pre></div>
+<p>使用：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>import { createApp } from 'vue'
+import { MyPlugin } from './my-plugin'
+
+const app = createApp(App)
+app.use(MyPlugin, { color: 'blue' })   // 第二个参数传给 install
+app.mount('#app')</code></pre></div>
+<p><code class="inline">app.use()</code> 会自动调用插件的 <code class="inline">install</code> 方法，并保证同一个插件<strong>只安装一次</strong>。</p>
+<h3 id="实战-一个完整的插件">实战：一个完整的插件</h3>
+<p>把前面的指令打包：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const DomUtilsPlugin = {
+  install(app, options = {}) {
+    const prefix = options.prefix || ''
+
+    app.directive(`${prefix}focus`, {
+      mounted(el) { el.focus() }
+    })
+
+    app.directive(`${prefix}copy`, {
+      mounted(el, binding) {
+        el.addEventListener('click', () =&gt; {
+          navigator.clipboard.writeText(binding.value || el.textContent)
+        })
+      }
+    })
+  }
+}
+
+app.use(DomUtilsPlugin, { prefix: 'v' })   // v-focus, v-copy</code></pre></div>
+<p>Element Plus、Vue Router、Pinia 都是以插件形式接入 Vue 的——理解了 <code class="inline">app.use</code>，你就理解了它们如何工作。</p>
+<h2 id="小结">小结</h2>
+<ul>
+<li>自定义指令封装 DOM 操作，<code class="inline">app.directive('name', { mounted, unmounted, ... })</code>；</li>
+<li><code class="inline">binding</code> 携带 <code class="inline">value</code>、<code class="inline">arg</code>、<code class="inline">modifiers</code> 等信息；</li>
+<li>函数简写形式自动在 mounted/updated 调用；</li>
+<li><strong>在 unmounted 里清理定时器、事件监听、Observer</strong>；</li>
+<li>插件用 <code class="inline">install(app, options)</code> 打包全局组件/指令/方法，<code class="inline">app.use()</code> 安装。</li>
+</ul>
+<p>右边的 Demo 展示了几个自定义指令的实际效果——聚焦、复制、颜色，点击就能体验。</p>
+<blockquote><strong>衔接源码系列</strong>：指令在编译产物里如何表示？渲染器如何调用指令钩子？见源码手记 05《编译器三步走》与 07《渲染器 patch 全流程》中的指令处理部分。</blockquote><section class="demo-section">
+    <div class="demo-head"><h2>动手试试 · 自定义指令实操</h2><a class="demo-open" href="../demos/11-directive.html" target="_blank" rel="noopener">全屏打开 ↗</a></div>
+    <iframe class="demo-frame" src="../demos/11-directive.html" title="自定义指令实操" loading="lazy"></iframe>
+    <p class="demo-tip">这是一个真实 Vue 3 驱动的交互页面，可以直接点击、输入观察效果。</p>
+  </section><div class="article-nav">
+    <a class="prev" href="../guide/10-render-function.html">← 渲染函数与 h()</a>
+    <a class="next" href="../guide/12-from-usage-to-source.html">从使用走向源码 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

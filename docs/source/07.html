@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="renderer.ts 有 2700 行，但 patch 主流程只有 5 个分支。本文带你在真实源码里定位：patch 怎么分流、元素怎么挂载、组件怎么更新、新旧 vnode 怎么对上号，附 mini 渲染器实现。">
+<title>Vue 3 源码系列（07）：渲染器 patch 全流程 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../source/index.html">源码手记</a> / 渲染器 patch 全流程</div>
+  <div class="article-head source-head">
+    <span class="badge dark">源码</span>
+    <h1>Vue 3 源码系列（07）：渲染器 patch 全流程</h1>
+    <p class="digest">renderer.ts 有 2700 行，但 patch 主流程只有 5 个分支。本文带你在真实源码里定位：patch 怎么分流、元素怎么挂载、组件怎么更新、新旧 vnode 怎么对上号，附 mini 渲染器实现。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#一-patch-唯一的分流器">一、patch：唯一的分流器</a><a href="#二-processelement-元素的挂载与更新">二、processElement：元素的挂载与更新</a><a href="#三-processcomponent-组件更新的特殊性">三、processComponent：组件更新的特殊性</a><a href="#四-手写-mini-渲染器">四、手写 mini 渲染器</a><a href="#五-面试考点小结">五、面试考点小结</a></aside>
+    <article class="markdown"><p><code class="inline">packages/runtime-core/src/renderer.ts</code> 全文 2700 行，是 Vue 3 最大的单个文件。但它其实是一个「工厂」：<code class="inline">createRenderer</code> 返回一套闭包函数，核心只有一个入口——<strong>patch</strong>。</p>
+<h1 id="一-patch-唯一的分流器">一、patch：唯一的分流器</h1>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// renderer.ts L385（v3.5.46，节选）
+const patch: PatchFn = (n1, n2, container, anchor = null, ..., optimized) =&gt; {
+  if (n1 === n2) return                     // 同一个 vnode：无事发生
+
+  // 类型不同 → 卸载旧树，n1 置空后走全新挂载
+  if (n1 &amp;&amp; !isSameVNodeType(n1, n2)) {
+    anchor = getNextHostNode(n1)
+    unmount(n1, parentComponent, parentSuspense, true)
+    n1 = null
+  }
+
+  const { type, ref, shapeFlag } = n2
+  switch (type) {
+    case Text:       processText(...)       // 文本节点
+    case Comment:    processCommentNode(...)  // 注释节点
+    case Static:     processStaticNode(...)  // v-pre 静态子树
+    case Fragment:   processFragment(...)
+    default:
+      if (shapeFlag &amp; ShapeFlags.ELEMENT)      processElement(...)
+      else if (shapeFlag &amp; ShapeFlags.COMPONENT) processComponent(...)
+  }
+}</code></pre></div>
+<p>读懂这个 switch，渲染器的骨架就有了：<strong>n1 为 null 走挂载，n1 存在走更新；类型不同直接换，类型相同细对比</strong>。<code class="inline">isSameVNodeType</code> 的判断只有一行 <code class="inline">n1.type === n2.type &amp;&amp; n1.key === n2.key</code>——这就是为什么列表必须加 key：key 变了 = 类型不同 = 整个重建。</p>
+<p><img src="../assets/diagrams/07-renderer-flow.png" alt="渲染器 patch 分流全流程" loading="lazy"></p>
+<h1 id="二-processelement-元素的挂载与更新">二、processElement：元素的挂载与更新</h1>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// renderer.ts L619（节选）
+const processElement = (n1, n2, ...) =&gt; {
+  if (n1 === null) {
+    mountElement(n2, container, ...)        // ① 挂载
+  } else {
+    patchElement(n1, n2, ...)               // ② 更新
+  }
+}</code></pre></div>
+<p><strong>mountElement</strong>（L673）四步：<code class="inline">hostCreateElement</code> 建 DOM → <code class="inline">hostPatchProp</code> 逐个设置 props → 挂子节点（文本 <code class="inline">hostSetElementText</code>，数组递归 <code class="inline">mountChildren</code>）→ <code class="inline">hostInsert</code> 插入容器。</p>
+<p><strong>patchElement</strong>（L849）里藏着上一篇讲的快通道：</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// patchElement（节选）
+const patchFlag = n2.patchFlag
+// ...
+if (patchFlag &amp; PatchFlags.TEXT) {
+  hostSetElementText(el, n2.children)      // 只改文字
+} else if (patchFlag &amp; PatchFlags.PROPS) {
+  // 只遍历 dynamicProps 数组里登记的属性
+  for (const key of n2.dynamicProps!) {
+    ...patchProps(prevValue, nextValue)...
+  }
+} else {
+  // 全量：diff props + diff children
+  patchProps(...) ; patchChildren(...)
+}</code></pre></div>
+<h1 id="三-processcomponent-组件更新的特殊性">三、processComponent：组件更新的特殊性</h1>
+<p>组件分支做了两件元素分支没有的事：</p>
+<ol>
+<li><strong>首次挂载</strong>：<code class="inline">mountComponent</code> 创建组件实例 → 执行 setup → 包一层 ReactiveEffect 渲染 → 递归 patch 子树（这就是 09 篇生命周期的挂载时序）；</li>
+<li><strong>更新</strong>：props 变化只是「登记」——真正的更新 job 由响应式系统触发（数据变化 → 组件的渲染 effect → 重新执行 render → 递归 patch）。<strong>元素的更新是同步递归，组件的更新要经过调度队列</strong>（这就是 04 篇的 scheduler）。</li>
+</ol>
+<h1 id="四-手写-mini-渲染器">四、手写 mini 渲染器</h1>
+<p><code class="inline">demos/06-mini-renderer.mjs</code> 里的 mount/patch 是本篇的实践版（核心 40 行）：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>function mount(vnode, container) {
+  const el = (vnode.el = { tag: vnode.type, props: {}, children: [] }) // 模拟 DOM
+  if (vnode.props) for (const [k, v] of Object.entries(vnode.props)) el.props[k] = v
+  if (typeof vnode.children === 'string') el.children = vnode.children
+  else if (Array.isArray(vnode.children)) {
+    for (const child of vnode.children) {
+      if (typeof child === 'string') el.children.push({ text: child })
+      else mount(child, el)               // 递归挂载 —— 和真实源码一致
+    }
+  }
+  container.children.push(el)
+}
+
+function patch(n1, n2) {
+  if (n1.type !== n2.type) return mount(n2, { children: [] })  // 类型不同 → 替换
+  const el = (n2.el = n1.el)             // ★ 复用真实 DOM，避免重建
+  if (n2.patchFlag &amp; PatchFlags.TEXT) { /* 快通道：只更新文字 */ }
+  else if (n2.patchFlag &amp; PatchFlags.PROPS) { /* 快通道：只 diff dynamicProps */ }
+  else { /* 全量 diff */ }
+}</code></pre></div>
+<p>注意 <code class="inline">n2.el = n1.el</code> 这一行——<strong>更新 vnode 接管旧 vnode 的真实 DOM 引用</strong>，之后所有修改都作用在这一个节点上。真实源码里的 patchElement 也是这个写法。</p>
+<h1 id="五-面试考点小结">五、面试考点小结</h1>
+<ol>
+<li><strong>patch 的分流依据是什么？</strong> vnode type（Text/Comment/Fragment/Element/Component）+ n1 是否为 null（挂载/更新）；</li>
+<li><strong>为什么组件更新走异步调度、元素更新是同步的？</strong> 组件更新经过 scheduler 去重排序（父先子后），元素 patch 在组件渲染函数内部同步递归完成；</li>
+<li><strong>同类型不同 key 的 vnode 会复用 DOM 吗？</strong> 不会，isSameVNodeType 判定失败直接卸载重建——列表不加 key 的更新代价就是这么来的。</li>
+</ol>
+<blockquote><strong>上一篇</strong>：06《patchFlag 与 Block》｜<strong>下一篇</strong>：08《diff 算法：最长递增子序列》——列表更新是整个渲染器算法含量最高的部分</blockquote><div class="article-nav">
+    <a class="prev" href="../source/06.html">← patchFlag 与 Block</a>
+    <a class="next" href="../source/08.html">diff 算法与 LIS →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

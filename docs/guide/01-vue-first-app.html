@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="从一行 HTML 开始，理解 Vue 3 最核心的三个动作：创建应用、声明数据、描述界面。建立&quot;数据驱动视图&quot;的心智模型。">
+<title>入门 01 · 第一个 Vue 应用 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../guide/index.html">入门到高级</a> / 第一个 Vue 应用</div>
+  <div class="article-head">
+    <span class="badge green">基础</span>
+    <h1>入门 01 · 第一个 Vue 应用</h1>
+    <p class="digest">从一行 HTML 开始，理解 Vue 3 最核心的三个动作：创建应用、声明数据、描述界面。建立&quot;数据驱动视图&quot;的心智模型。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#vue-是什么-一句话说清">Vue 是什么：一句话说清</a><a href="#三步搭起第一个应用">三步搭起第一个应用</a><a href="#ref-让数据-活-起来">ref：让数据&quot;活&quot;起来</a><a href="#事件处理-click-到底是谁">事件处理：@click 到底是谁</a><a href="#完整示例-一个计数器">完整示例：一个计数器</a><a href="#小结">小结</a></aside>
+    <article class="markdown"><h2 id="vue-是什么-一句话说清">Vue 是什么：一句话说清</h2>
+<p>Vue 是一个<strong>用数据描述界面</strong>的框架。你不用手动操作 DOM——只要告诉它"界面长什么样、数据是什么"，数据变了，界面自己更新。</p>
+<p>传统的写法是你亲自指挥 DOM：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// 命令式：每一步都要你亲自下指令
+const btn = document.querySelector('#btn')
+const count = document.querySelector('#count')
+let n = 0
+btn.addEventListener('click', () =&gt; {
+  n++
+  count.textContent = `你点了 ${n} 次`   // 数据变了，你得手动改界面
+})</code></pre></div>
+<p>Vue 的写法是声明式：你只描述"结果"，过程交给框架。</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// 声明式：描述"界面 = 数据的函数"
+createApp({
+  setup() {
+    const n = ref(0)
+    return { n }
+  },
+  template: `&lt;button @click="n++"&gt;你点了 {{ n }} 次&lt;/button&gt;`
+}).mount('#app')</code></pre></div>
+<p>两者的本质区别：<strong>前者你在操作 DOM，后者你在描述状态</strong>。这正是 Vue 全部魔法的起点。</p>
+<h2 id="三步搭起第一个应用">三步搭起第一个应用</h2>
+<p>一个 Vue 应用永远是这三步：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;div id="app"&gt;&lt;/div&gt;
+&lt;script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const { createApp } = Vue
+
+  createApp({
+    setup() {
+      // 第 1 步：声明数据
+      const message = Vue.ref('你好，Vue 3！')
+      return { message }   // 第 2 步：交给模板
+    },
+    template: `&lt;h1&gt;{{ message }}&lt;/h1&gt;`   // 第 3 步：描述界面
+  }).mount('#app')
+&lt;/script&gt;</code></pre></div>
+<ul>
+<li><strong>createApp</strong>：创建一个应用实例，它是整个应用的起点；</li>
+<li><strong>setup</strong>：所有数据的"出生地"，这里定义的数据要 <code class="inline">return</code> 出去模板才能用；</li>
+<li><strong>template</strong>：一段 HTML 字符串，用 <code class="inline">{{ }}</code> 把数据插值进去；</li>
+<li><strong>mount('#app')</strong>：把应用挂载到页面上那个 <code class="inline">&lt;div id="app"&gt;</code> 里。</li>
+</ul>
+<blockquote>关键心智模型：<code class="inline">{{ message }}</code> 不是一次性的字符串替换，而是一条<strong>活的绑定</strong>——<code class="inline">message</code> 一变，用到它的地方自动更新。</blockquote>
+<h2 id="ref-让数据-活-起来">ref：让数据"活"起来</h2>
+<p>你可能会问：为什么数据要用 <code class="inline">ref()</code> 包一层，直接写 <code class="inline">const message = '你好'</code> 不行吗？</p>
+<p>不行。普通变量被改了，Vue 根本不知道。而 <code class="inline">ref</code> 会给数据装一个"监听器"：读它时被记录，改它时通知界面更新。</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const message = Vue.ref('你好')
+message.value = '你好，世界'   // ← JS 里改要带 .value</code></pre></div>
+<p>注意 <code class="inline">.value</code>——在 JavaScript 里读写 ref 必须带 <code class="inline">.value</code>，但在 <code class="inline">template</code> 里不用（Vue 会自动解包）：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>template: `
+  &lt;p&gt;{{ message }}&lt;/p&gt;          &lt;!-- 模板里直接用，不写 .value --&gt;
+  &lt;button @click="message = '点了'"&gt;改&lt;/button&gt;
+`</code></pre></div>
+<p><strong>为什么模板和 JS 不一样？</strong> 因为模板会被编译，编译器帮你做了"解包"这一步。这个"编译时的自动解包"，正是后面源码系列要拆解的重点之一。</p>
+<h2 id="事件处理-click-到底是谁">事件处理：@click 到底是谁</h2>
+<p>模板里的 <code class="inline">@click</code> 是 <code class="inline">v-on:click</code> 的简写，意思是"当这个元素被点击时，执行右边的表达式"。</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>template: `
+  &lt;button @click="count++"&gt;+1&lt;/button&gt;
+  &lt;button @click="reset"&gt;重置&lt;/button&gt;
+`</code></pre></div>
+<div class="code-block"><div class="code-lang">js</div><pre><code>setup() {
+  const count = ref(0)
+  const reset = () =&gt; { count.value = 0 }
+  return { count, reset }
+}</code></pre></div>
+<ul>
+<li><code class="inline">@click="count++"</code>：直接写表达式，Vue 会在点击时执行它；</li>
+<li><code class="inline">@click="reset"</code>：写方法名，点击时调用这个方法。</li>
+</ul>
+<p>两种方式等价，简单逻辑用表达式，复杂逻辑抽成方法。</p>
+<h2 id="完整示例-一个计数器">完整示例：一个计数器</h2>
+<p>把上面的知识点合起来，就是一个完整可运行的计数器：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const { createApp, ref } = Vue
+
+createApp({
+  setup() {
+    const count = ref(0)
+    const increment = () =&gt; count.value++
+    const decrement = () =&gt; count.value--
+    const reset = () =&gt; count.value = 0
+    return { count, increment, decrement, reset }
+  },
+  template: `
+    &lt;div&gt;
+      &lt;h2&gt;当前计数：{{ count }}&lt;/h2&gt;
+      &lt;button @click="decrement"&gt;-&lt;/button&gt;
+      &lt;button @click="increment"&gt;+&lt;/button&gt;
+      &lt;button @click="reset"&gt;重置&lt;/button&gt;
+    &lt;/div&gt;
+  `
+}).mount('#app')</code></pre></div>
+<p>右边的交互 Demo 就是这个计数器——试着点几下，观察 <code class="inline">count</code> 变化时界面如何自动更新。</p>
+<h2 id="小结">小结</h2>
+<div class="table-wrap"><table><thead><tr><th>概念</th><th>作用</th><th>记忆点</th></tr></thead><tbody><tr><td><code class="inline">createApp</code></td><td>创建应用实例</td><td>一切的开始</td></tr><tr><td><code class="inline">setup</code></td><td>定义数据的地方</td><td>数据要 return 出去</td></tr><tr><td><code class="inline">template</code></td><td>描述界面</td><td><code class="inline">{{ }}</code> 插值</td></tr><tr><td><code class="inline">ref</code></td><td>让数据可响应</td><td>JS 里带 <code class="inline">.value</code></td></tr><tr><td><code class="inline">@click</code></td><td>绑定事件</td><td><code class="inline">v-on</code> 的简写</td></tr><tr><td><code class="inline">mount</code></td><td>挂载到页面</td><td>指定 <code class="inline">#app</code></td></tr></tbody></table></div>
+<p>你已经掌握了 Vue 最核心的心智模型：<strong>数据驱动视图</strong>。接下来的篇章，我们会一件件添上指令、组件、组合式 API，直到你能读懂 Vue 自己的源码。</p>
+<blockquote><strong>衔接源码系列</strong>：本篇的 <code class="inline">ref</code> 为什么能"自动更新"？答案在源码手记 03《ref/computed 缓存真相》——里面逐行拆解了 <code class="inline">RefImpl</code> 的 get/set 拦截。</blockquote><section class="demo-section">
+    <div class="demo-head"><h2>动手试试 · 计数器 + 插值实时预览</h2><a class="demo-open" href="../demos/01-first-app.html" target="_blank" rel="noopener">全屏打开 ↗</a></div>
+    <iframe class="demo-frame" src="../demos/01-first-app.html" title="计数器 + 插值实时预览" loading="lazy"></iframe>
+    <p class="demo-tip">这是一个真实 Vue 3 驱动的交互页面，可以直接点击、输入观察效果。</p>
+  </section><div class="article-nav">
+    <span></span>
+    <a class="next" href="../guide/02-template-directives.html">模板语法与指令 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

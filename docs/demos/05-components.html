@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 05 · 父子组件通信</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">基础 · Demo 05</span>
+    <h1>父子组件通信演示</h1>
+    <p class="demo-desc">父组件持有数据，通过 props 传给子组件；子组件用 emit 通知父组件修改。</p>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">父组件（持有 todos）</h2>
+    <div class="row" style="margin-bottom:12px">
+      <input v-model="newTodo" @keyup.enter="addTodo" placeholder="新任务，回车添加">
+      <button @click="addTodo">添加</button>
+      <span class="badge green">共 {{ todos.length }} 项</span>
+    </div>
+
+    <h2>子组件 TodoItem（只读 props + emit 上报）</h2>
+    <ul class="list">
+      <todo-item
+        v-for="t in todos"
+        :key="t.id"
+        :todo="t"
+        @remove="removeTodo"
+        @toggle="toggleTodo"
+      ></todo-item>
+    </ul>
+    <div v-if="!todos.length" class="hint">列表空了，加一个试试。</div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">数据流</h2>
+    <div class="tip">
+      <b>单向数据流</b>：数据始终归父组件所有。子组件通过 <code>props</code> 显示，通过
+      <code>emit('remove', id)</code> 通知父组件删除——子组件自己不改 props。
+    </div>
+    <div style="margin-top:12px">
+      <span class="flow-step">父 todos(props) → 子显示</span>
+      <span class="flow-arrow">|</span>
+      <span class="flow-step">子 emit → 父修改</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref } = Vue
+
+// 子组件：通过 props 接收，通过 emits 上报
+const TodoItem = {
+  props: {
+    todo: { type: Object, required: true }
+  },
+  emits: ['remove', 'toggle'],
+  setup(props, { emit }) {
+    return {
+      remove: () => emit('remove', props.todo.id),
+      toggle: () => emit('toggle', props.todo.id)
+    }
+  },
+  template: `
+    <li>
+      <input type="checkbox" :checked="todo.done" @change="toggle">
+      <span :class="{ done: todo.done }">{{ todo.text }}</span>
+      <button class="danger" style="margin-left:auto;padding:3px 10px" @click="remove">删除</button>
+    </li>
+  `
+}
+
+createApp({
+  components: { TodoItem },
+  setup() {
+    const todos = ref([
+      { id: 1, text: '搞懂 props', done: true },
+      { id: 2, text: '搞懂 emits', done: false },
+      { id: 3, text: '理解单向数据流', done: false }
+    ])
+    const newTodo = ref('')
+    let uid = 3
+    const addTodo = () => {
+      const t = newTodo.value.trim()
+      if (!t) return
+      todos.value.push({ id: ++uid, text: t, done: false })
+      newTodo.value = ''
+    }
+    const removeTodo = (id) => { todos.value = todos.value.filter(t => t.id !== id) }
+    const toggleTodo = (id) => {
+      const t = todos.value.find(t => t.id === id)
+      if (t) t.done = !t.done
+    }
+    return { todos, newTodo, addTodo, removeTodo, toggleTodo }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

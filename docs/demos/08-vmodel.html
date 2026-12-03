@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 08 · 自定义 v-model 组件</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">进阶 · Demo 08</span>
+    <h1>自定义 v-model 组件</h1>
+    <p class="demo-desc">自定义输入框支持 v-model，还能加 .uppercase 修饰符——本质是 props + emits。</p>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">基础 v-model</h2>
+    <div class="row">
+      <my-input v-model="username" placeholder="输入用户名"></my-input>
+      <span class="badge green">父组件收到：{{ username || '(空)' }}</span>
+    </div>
+    <div class="hint" style="margin-top:10px">
+      <code>v-model="username"</code> = <code>:modelValue="username"</code> + <code>@update:modelValue="..."</code>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">自定义修饰符 .uppercase</h2>
+    <div class="row">
+      <my-input v-model.uppercase="shout" placeholder="输入小写试试"></my-input>
+      <span class="badge">结果：{{ shout || '(空)' }}</span>
+    </div>
+    <div class="tip" style="margin-top:10px">子组件通过 <code>modelModifiers.uppercase</code> 判断是否把输入转成大写。</div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">多个 v-model</h2>
+    <div class="col">
+      <my-input v-model:name="user.name" placeholder="姓名"></my-input>
+      <my-input v-model:title="user.title" placeholder="头衔"></my-input>
+    </div>
+    <div class="value-box" style="margin-top:12px">{{ user.name }} · {{ user.title }}</div>
+    <div class="hint" style="margin-top:10px">
+      <code>v-model:name</code> 对应 prop <code>name</code> 和事件 <code>update:name</code>。
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, reactive } = Vue
+
+const MyInput = {
+  props: {
+    modelValue: String,
+    modelModifiers: { default: () => ({}) },
+    // 支持具名 v-model
+    name: String,
+    title: String
+  },
+  emits: ['update:modelValue', 'update:name', 'update:title'],
+  setup(props, { emit }) {
+    const onInput = (e, key = 'modelValue') => {
+      let value = e.target.value
+      // 只对默认 modelValue 应用大写修饰符（演示用）
+      if (key === 'modelValue' && props.modelModifiers.uppercase) {
+        value = value.toUpperCase()
+      }
+      emit('update:' + key, value)
+    }
+    return { onInput }
+  },
+  template: `
+    <input
+      :value="modelValue !== undefined ? modelValue : (name !== undefined ? name : title)"
+      @input="onInput($event, name !== undefined ? 'name' : (title !== undefined ? 'title' : 'modelValue'))"
+      :placeholder="$attrs.placeholder || ''"
+    >
+  `
+}
+
+createApp({
+  components: { MyInput },
+  setup() {
+    const username = ref('')
+    const shout = ref('')
+    const user = reactive({ name: '', title: '' })
+    return { username, shout, user }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

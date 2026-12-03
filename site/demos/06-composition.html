@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 06 · 组合式 API 生命周期实验室</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">进阶 · Demo 06</span>
+    <h1>生命周期 + composable 实验室</h1>
+    <p class="demo-desc">看生命周期钩子触发时机，体验 useMouse / useCounter 两个可复用逻辑。</p>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">生命周期日志</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button class="ghost" @click="showChild = !showChild">{{ showChild ? '卸载子组件' : '挂载子组件' }}</button>
+      <button class="ghost" @click="childCount++">更新子组件（count={{ childCount }}）</button>
+      <button class="ghost" @click="logs = []">清空</button>
+    </div>
+    <child-demo v-if="showChild" :count="childCount" @log="addLog"></child-demo>
+    <div v-else class="hint">子组件已卸载，onUnmounted 已触发。</div>
+    <div class="log" style="margin-top:10px">
+      <div v-for="(log, i) in logs" :key="i"><span class="dim">[{{ log.time }}]</span> <span :class="log.hot ? 'hot' : ''">{{ log.text }}</span></div>
+      <div v-if="!logs.length" class="dim">挂载/更新/卸载子组件，观察钩子顺序…</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">composable：useMouse</h2>
+    <div class="value-box">鼠标位置 x={{ x }} y={{ y }}（在这个区域内移动鼠标）</div>
+    <div class="tip" style="margin-top:10px">useMouse 内部用 onMounted 添加监听、onUnmounted 清理——整套逻辑封装在一个函数里复用。</div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">composable：useCounter</h2>
+    <div class="row">
+      <button @click="c1.increment">计数器A +1</button>
+      <span class="badge green">{{ c1.count.value }}</span>
+      <span style="color:#c9cdd4">|</span>
+      <button class="ghost" @click="c2.increment">计数器B +1</button>
+      <span class="badge">{{ c2.count.value }}</span>
+    </div>
+    <div class="hint" style="margin-top:10px">两次调用 useCounter 得到<b>互相独立</b>的状态——这就是组合式 API 复用逻辑的方式。</div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, onMounted, onUnmounted, onUpdated, onBeforeUnmount, getCurrentInstance } = Vue
+
+// composable：追踪鼠标
+function useMouse() {
+  const x = ref(0), y = ref(0)
+  const update = e => { x.value = e.pageX; y.value = e.pageY }
+  onMounted(() => window.addEventListener('mousemove', update))
+  onUnmounted(() => window.removeEventListener('mousemove', update))
+  return { x, y }
+}
+
+// composable：计数器
+function useCounter(initial = 0) {
+  const count = ref(initial)
+  const increment = () => count.value++
+  return { count, increment }
+}
+
+// 子组件：演示生命周期
+const ChildDemo = {
+  props: ['count'],
+  emits: ['log'],
+  setup(props, { emit }) {
+    const log = (t, hot) => emit('log', { time: new Date().toLocaleTimeString('zh-CN', { hour12: false }), text: t, hot })
+    onMounted(() => log('onMounted ✓ 组件挂载', true))
+    onUpdated(() => log('onUpdated  组件更新'))
+    onBeforeUnmount(() => log('onBeforeUnmount  即将卸载'))
+    onUnmounted(() => log('onUnmounted ✓ 已卸载，清理定时器/监听', true))
+    return {}
+  },
+  template: `<div class="value-box">子组件 count={{ count }}（点上面的"更新"触发 onUpdated）</div>`
+}
+
+createApp({
+  components: { ChildDemo },
+  setup() {
+    const showChild = ref(true)
+    const childCount = ref(0)
+    const logs = ref([])
+    const addLog = (l) => { logs.value.unshift(l); if (logs.value.length > 20) logs.value.pop() }
+    const { x, y } = useMouse()
+    const c1 = useCounter(0)
+    const c2 = useCounter(100)
+    return { showChild, childCount, logs, addLog, x, y, c1, c2 }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Vue 3 为什么放弃 defineProperty？reactive 返回的 Proxy 到底拦截了什么？本文直接看 v3.5.46 源码，讲透 get/set 两大拦截点、懒代理设计，并附 60 行可运行的 mini 实现。">
+<title>Vue 3 源码系列（01）：Proxy 响应式的地基 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../source/index.html">源码手记</a> / Proxy 响应式的地基</div>
+  <div class="article-head source-head">
+    <span class="badge dark">源码</span>
+    <h1>Vue 3 源码系列（01）：Proxy 响应式的地基</h1>
+    <p class="digest">Vue 3 为什么放弃 defineProperty？reactive 返回的 Proxy 到底拦截了什么？本文直接看 v3.5.46 源码，讲透 get/set 两大拦截点、懒代理设计，并附 60 行可运行的 mini 实现。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#一-reactive-的本质-一个-proxy">一、reactive 的本质：一个 Proxy</a><a href="#二-get-拦截-读的时候发生了什么">二、get 拦截：读的时候发生了什么</a><a href="#三-set-拦截-写的时候发生了什么">三、set 拦截：写的时候发生了什么</a><a href="#四-手写一个-mini-reactive">四、手写一个 mini reactive</a><a href="#五-面试考点小结">五、面试考点小结</a></aside>
+    <article class="markdown"><p>先看一段 Vue 2 时代的经典痛代码：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>this.obj.newKey = 1        // ❌ 不响应：defineProperty 无法感知新增属性
+this.arr[0] = 1            // ❌ 不响应：索引赋值拦不住
+this.arr.length = 0        // ❌ 不响应：length 变更拦不住</code></pre></div>
+<p><code class="inline">Object.defineProperty</code> 的三个先天缺陷：<strong>新增属性拦不住、索引赋值拦不住、删除属性拦不住</strong>。Vue 2 只能用 <code class="inline">$set</code>、重写数组七个方法这些「补丁」绕过去。</p>
+<p>Vue 3 直接换武器：<strong>Proxy</strong>。它拦截的是整个对象的操作，上面的三个坑全部天然解决。</p>
+<h1 id="一-reactive-的本质-一个-proxy">一、reactive 的本质：一个 Proxy</h1>
+<p>源码位置：<code class="inline">packages/reactivity/src/reactive.ts</code>（v3.5.46，下同）。</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// reactive.ts L300 附近（节选）
+const proxy = new Proxy(
+  target,
+  targetType === TargetType.COLLECTION ? collectionHandlers : baseHandlers,
+)
+proxyMap.set(target, proxy)
+return proxy</code></pre></div>
+<p>三个细节值得注意：</p>
+<ol>
+<li><strong>按类型分流</strong>：普通对象走 <code class="inline">baseHandlers</code>，Map/Set/WeakMap/WeakSet 走 <code class="inline">collectionHandlers</code>（集合的拦截点完全不同，比如是 <code class="inline">get</code> 方法而不是属性读取）；</li>
+<li><strong>proxyMap 缓存</strong>：同一个原始对象只会被代理一次，重复 <code class="inline">reactive(obj)</code> 返回同一个代理；</li>
+<li><strong>代理是不可逃逸的</strong>：对代理再取属性，拿到的内嵌对象也已经是代理（下面讲为什么）。</li>
+</ol>
+<h1 id="二-get-拦截-读的时候发生了什么">二、get 拦截：读的时候发生了什么</h1>
+<p>源码位置：<code class="inline">packages/reactivity/src/baseHandlers.ts</code> 的 <code class="inline">createGetter</code>。</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// baseHandlers.ts L112 附近（节选，删繁就简）
+if (!isReadonly) {
+  track(target, TrackOpTypes.GET, key)   // ★ 依赖收集入口
+}
+
+if (isShallow) {
+  return res                             // shallow：到此为止，不再深代理
+}
+
+if (isRef(res)) {
+  // 对象里嵌了 ref？读的时候自动 .value 解包
+  return targetIsArray &amp;&amp; isIntegerKey(key) ? res : res.value
+}
+
+if (isObject(res)) {
+  // ★ 懒代理：返回的嵌套对象在「被读到」的那一刻才变成响应式
+  return isReadonly ? readonly(res) : reactive(res)
+}
+return res</code></pre></div>
+<p>这就是 get 拦截的全部灵魂：</p>
+<ul>
+<li><strong>track</strong>：把「谁读了我」记录下来（下一章展开）；</li>
+<li><strong>懒代理</strong>：嵌套对象不是在 <code class="inline">reactive()</code> 时递归代理的，而是<strong>读到哪个属性，哪个才被代理</strong>。这就是为什么初始化一个几百个字段的大对象也不卡——没读到的字段一个 Proxy 都没创建；</li>
+<li><strong>ref 解包</strong>：<code class="inline">state.user = ref(1)</code>，读 <code class="inline">state.user</code> 直接得 <code class="inline">1</code>，不用写 <code class="inline">.value</code>。</li>
+</ul>
+<h1 id="三-set-拦截-写的时候发生了什么">三、set 拦截：写的时候发生了什么</h1>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// baseHandlers.ts createSetter（节选）
+const result = Reflect.set(target, key, value, receiver)
+
+if (target === toRaw(receiver)) {
+  if (!hadKey) {
+    trigger(target, TriggerOpTypes.ADD, key, value)   // 新增属性
+  } else if (hasChanged(value, oldValue)) {
+    trigger(target, TriggerOpTypes.SET, key, value, oldValue)  // ★ 值变了才触发
+  }
+}
+return result</code></pre></div>
+<p>注意 <code class="inline">hasChanged(value, oldValue)</code>：<strong>给 count 连续赋两次同样的值，第二次不会触发任何更新</strong>。你写组件时的「无谓更新」，很多在这一步就被挡掉了。</p>
+<h1 id="四-手写一个-mini-reactive">四、手写一个 mini reactive</h1>
+<p>60 行，把上面两个拦截点复现（完整代码 <code class="inline">demos/01-mini-reactive.mjs</code>）：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const targetMap = new WeakMap()   // target -&gt; key -&gt; 依赖该 key 的 effect
+let activeSub = undefined         // 当前正在运行的 effect
+
+function track(target, key) {
+  if (!activeSub) return
+  let depsMap = targetMap.get(target)
+  if (!depsMap) targetMap.set(target, (depsMap = new Map()))
+  let dep = depsMap.get(key)
+  if (!dep) depsMap.set(key, (dep = new Set()))
+  dep.add(activeSub)
+}
+
+function trigger(target, key) {
+  const dep = targetMap.get(target)?.get(key)
+  if (dep) for (const sub of [...dep]) sub.run()
+}
+
+function reactive(obj) {
+  return new Proxy(obj, {
+    get(target, key) {
+      track(target, key)
+      const val = Reflect.get(target, key)
+      // 懒代理：嵌套对象读到才代理 —— 与源码 baseHandlers.ts 一致
+      return typeof val === 'object' &amp;&amp; val !== null ? reactive(val) : val
+    },
+    set(target, key, value) {
+      const old = target[key]
+      const ok = Reflect.set(target, key, value)
+      if (ok &amp;&amp; old !== value) trigger(target, key)  // hasChanged 检查
+      return ok
+    },
+  })
+}</code></pre></div>
+<p>跑起来（真实输出）：</p>
+<div class="code-block"><pre><code>▶ 演示 1：数据变化，依赖它的 effect 自动重跑
+    [track]   count &lt;- effect#0
+  effect#0 看到 count = 0
+  执行 state.count = 1：
+    [trigger] count: 0 -&gt; 1
+  effect#0 看到 count = 1
+
+▶ 演示 3：没被 effect 读过的属性，改了也不会触发任何人
+  执行 state.msg = "hi"（没有 effect 依赖 msg）：
+  —— 上面没有任何 effect 重跑，因为 track 时没记录它</code></pre></div>
+<p><img src="../assets/diagrams/01-track-trigger.png" alt="track 与 trigger 时序图" loading="lazy"></p>
+<h1 id="五-面试考点小结">五、面试考点小结</h1>
+<ol>
+<li><strong>Vue 3 为什么用 Proxy？</strong> 拦截整个对象操作：新增/删除/索引赋值全响应，还省掉了 Vue 2 的初始化递归遍历；</li>
+<li><strong>嵌套对象什么时候被代理？</strong> 惰性的——读到才代理（<code class="inline">baseHandlers.ts</code> 里 <code class="inline">isObject(res)</code> 分支），deep watch 的全量 traverse 除外；</li>
+<li><strong>给同一个属性赋同一个值会更新吗？</strong> 不会，<code class="inline">hasChanged</code> 拦截；<code class="inline">NaN !== NaN</code> 也被这个函数特殊处理掉了。</li>
+</ol>
+<blockquote><strong>上一篇</strong>：00《一张地图看懂全貌》｜<strong>下一篇</strong>：02《effect 与依赖收集的心脏》——track 记录下来的「人」到底是什么？</blockquote><div class="article-nav">
+    <a class="prev" href="../source/00.html">← 一张地图看懂全貌</a>
+    <a class="next" href="../source/02.html">effect 与依赖收集的心脏 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

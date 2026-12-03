@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="你每天都在用 Vue，但说不清它怎么工作。这个系列带你读 Vue 3 真实源码：响应式、编译器、运行时，每篇配图示和可运行的 mini 实现。先看地图，再走每条路。">
+<title>Vue 3 源码系列（00）：一张地图看懂全貌 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../source/index.html">源码手记</a> / 一张地图看懂全貌</div>
+  <div class="article-head source-head">
+    <span class="badge dark">源码</span>
+    <h1>Vue 3 源码系列（00）：一张地图看懂全貌</h1>
+    <p class="digest">你每天都在用 Vue，但说不清它怎么工作。这个系列带你读 Vue 3 真实源码：响应式、编译器、运行时，每篇配图示和可运行的 mini 实现。先看地图，再走每条路。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#一-源码地图-三大模块各管什么">一、源码地图：三大模块各管什么</a><a href="#二-一个-counter-的一生">二、一个 counter 的一生</a><a href="#三-学习顺序-重要">三、学习顺序（重要）</a><a href="#四-本篇的-开胃菜">四、本篇的「开胃菜」</a></aside>
+    <article class="markdown"><p>你每天都在写 Vue，可面试官问起「nextTick 到底做了什么」「Vue 3 的 diff 为什么用最长递增子序列」，心里还是没底。</p>
+<p>背八股文解决不了这种心虚。<strong>读源码才是唯一的解药</strong>——而且 Vue 3 的源码比你想的友好得多：TypeScript、模块边界清晰、注释完整。</p>
+<p>这个系列的目标只有一个：<strong>带你把 Vue 3 的核心源码真正走一遍</strong>，每一篇都有三个固定配置：</p>
+<ol>
+<li><strong>真实源码摘录</strong>——直接引用官方仓库代码，标注文件路径（本系列锁定版本 <code class="inline">v3.5.46</code>，Vue 官方 2026-11-20 发布的最新稳定版）；</li>
+<li><strong>手写 mini 实现</strong>——用不到 100 行代码复现核心机制，<code class="inline">node</code> 直接可跑；</li>
+<li><strong>图示</strong>——一图看懂流程，先看图再读代码。</li>
+</ol>
+<h1 id="一-源码地图-三大模块各管什么">一、源码地图：三大模块各管什么</h1>
+<p>Vue 3 采用 monorepo 结构，核心逻辑集中在三个包里，这就是我们全部的学习地图：</p>
+<div class="table-wrap"><table><thead><tr><th>包</th><th>职责</th><th>关键词</th></tr></thead><tbody><tr><td><code class="inline">@vue/reactivity</code></td><td>响应式系统</td><td>Proxy、track、trigger、effect</td></tr><tr><td><code class="inline">@vue/compiler-core</code></td><td>模板编译器</td><td>parse、AST、transform、codegen</td></tr><tr><td><code class="inline">@vue/runtime-core</code></td><td>运行时</td><td>vnode、patch、diff、组件生命周期</td></tr></tbody></table></div>
+<p><img src="../assets/diagrams/00-arch.png" alt="Vue 3 三大模块全景图" loading="lazy"></p>
+<p>三者协作关系一句话说清：</p>
+<blockquote><strong>编译器</strong>把模板变成带优化标记的 render 函数；<strong>运行时</strong>把 render 函数产出的 vnode 渲染成真实 DOM；<strong>响应式</strong>在数据变化时，精准找出受影响的 render 函数重新执行。</blockquote>
+<h1 id="二-一个-counter-的一生">二、一个 counter 的一生</h1>
+<p>用最小的例子，把三大模块串起来。模板：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;div&gt;
+  &lt;p&gt;你点了 {{ count }} 次&lt;/p&gt;
+  &lt;button @click="count++"&gt;+1&lt;/button&gt;
+&lt;/div&gt;</code></pre></div>
+<p><strong>第 1 幕 · 编译时</strong>：<code class="inline">@vue/compiler-core</code> 把这段模板解析成 AST，transform 阶段打上优化标记（比如「只有 count 是动态的」，patchFlag = TEXT），最终 codegen 生成一个普通 JS 函数：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// 编译产物（示意）
+function render(ctx) {
+  return h('div', [
+    h('p', '你点了 ' + ctx.count + ' 次', 1 /* patchFlag: TEXT */),
+    h('button', { onClick: () =&gt; ctx.count++ }, '+1')
+  ])
+}</code></pre></div>
+<p><strong>第 2 幕 · 运行时</strong>：<code class="inline">runtime-core</code> 的渲染器执行 render 得到 vnode 树，patch 递归挂载，变成真实 DOM。挂载时 <code class="inline">render()</code> 内部读过 <code class="inline">ctx.count</code>——这一读，触发了响应式系统的 <strong>依赖收集</strong>。</p>
+<p><strong>第 3 幕 · 响应式</strong>：用户点按钮 → <code class="inline">count++</code> 走 Proxy 的 set 拦截 → trigger → 精准通知「那个读过 count 的 render 函数」重新执行 → 新旧 vnode 一对比，patchFlag 告诉渲染器「只需改文字」→ DOM 更新完成。</p>
+<p>整个闭环里没有一个全局的脏检查。<strong>Vue 3 的「快」，快在每一环都只做必要的事。</strong></p>
+<h1 id="三-学习顺序-重要">三、学习顺序（重要）</h1>
+<p>读源码最忌讳从 <code class="inline">vue</code> 包入口开始平推。推荐的顺序是<strong>从响应式开始，因为它是另外两个模块的地基</strong>：</p>
+<div class="code-block"><pre><code>01 reactive 与 Proxy      —— 拦截点在哪
+02 effect 与依赖收集      —— 心脏（含 3.5 新架构 Dep/Link）
+03 ref 与 computed        —— 一等公民
+04 watch 与调度器         —— nextTick 的真相
+05 编译器三步走           —— 模板怎么变成函数
+06 patchFlag 与 Block     —— 编译优化的精髓
+07 渲染器 patch 全流程    —— vnode 怎么变成 DOM
+08 diff 与最长递增子序列  —— 算法含量最高的一章
+09 组件系统与生命周期     —— setup 的真相
+10 KeepAlive/Teleport/Suspense
+11 性能优化清单 + 面试考点汇总</code></pre></div>
+<p>每篇的 mini demo 都放在同一套目录里，可以直接 <code class="inline">node demos/xx.mjs</code> 运行，不需要装任何依赖。</p>
+<h1 id="四-本篇的-开胃菜">四、本篇的「开胃菜」</h1>
+<p>先不解释，直接跑一段 60 行的手写响应式（完整代码见 <code class="inline">demos/01-mini-reactive.mjs</code>）：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const state = reactive({ count: 0 })
+effect(() =&gt; {
+  console.log(`count = ${state.count}`)
+})
+state.count = 1   // effect 自动重跑：count = 1</code></pre></div>
+<p>数据变了，函数自己动了——<strong>没有任何轮询、没有脏检查</strong>。它凭什么？下一篇，我们从 <code class="inline">new Proxy</code> 的第一个拦截点讲起。</p>
+<blockquote><strong>上一篇</strong>：无（这是第 1 篇）｜<strong>下一篇</strong>：01《Proxy 响应式的地基》</blockquote><div class="article-nav">
+    <span></span>
+    <a class="next" href="../source/01.html">Proxy 响应式的地基 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

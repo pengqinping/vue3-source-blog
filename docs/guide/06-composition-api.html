@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="setup、生命周期钩子、provide/inject，以及把逻辑抽成 composable 实现复用。这是写中大型 Vue 应用的核心能力。">
+<title>入门 06 · 组合式 API 深入 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../guide/index.html">入门到高级</a> / 组合式 API 深入</div>
+  <div class="article-head">
+    <span class="badge blue">进阶</span>
+    <h1>入门 06 · 组合式 API 深入</h1>
+    <p class="digest">setup、生命周期钩子、provide/inject，以及把逻辑抽成 composable 实现复用。这是写中大型 Vue 应用的核心能力。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#两种-api-风格">两种 API 风格</a><a href="#setup-组合式-api-的入口">setup：组合式 API 的入口</a><a href="#生命周期钩子">生命周期钩子</a><a href="#provide-inject-跨层级传数据">provide / inject：跨层级传数据</a><a href="#composable-逻辑复用的终极形态">composable：逻辑复用的终极形态</a><a href="#composable-的约定">composable 的约定</a><a href="#小结">小结</a></aside>
+    <article class="markdown"><h2 id="两种-api-风格">两种 API 风格</h2>
+<p>Vue 提供两种写组件的方式：</p>
+<p><strong>选项式 API（Options API）</strong>——按"选项"组织代码：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>export default {
+  data() { return { count: 0 } },
+  methods: { increment() { this.count++ } },
+  computed: { doubled() { return this.count * 2 } }
+}</code></pre></div>
+<p><strong>组合式 API（Composition API）</strong>——按"逻辑"组织代码：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>setup() {
+  const count = ref(0)
+  const doubled = computed(() =&gt; count.value * 2)
+  const increment = () =&gt; count.value++
+  return { count, doubled, increment }
+}</code></pre></div>
+<p>前几篇一直在用组合式 API。它最大的优势是：<strong>相关的逻辑聚在一起，且能抽出来复用</strong>。选项式 API 里，一个功能的数据在 <code class="inline">data</code>、方法在 <code class="inline">methods</code>、计算属性在 <code class="inline">computed</code>，功能一多就东一块西一块。</p>
+<h2 id="setup-组合式-api-的入口">setup：组合式 API 的入口</h2>
+<p><code class="inline">setup</code> 是组件创建时最先执行的函数，所有组合式 API 都在这里用：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>setup(props, context) {
+  // 这里定义数据、计算属性、方法、生命周期
+  return { /* 模板能访问的东西 */ }
+}</code></pre></div>
+<p>关键点：</p>
+<ol>
+<li><strong>setup 只执行一次</strong>（组件创建时），不是每次渲染都执行；</li>
+<li><strong>必须 return</strong> 模板要用的东西；</li>
+<li>第一个参数是 <code class="inline">props</code>（响应式的）；</li>
+<li>第二个参数是 <code class="inline">context</code>（含 emit、attrs、slots）。</li>
+</ol>
+<h2 id="生命周期钩子">生命周期钩子</h2>
+<p>组件从创建到销毁有一串"时刻"，钩子让你在某个时刻插入代码：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>import { onMounted, onUpdated, onUnmounted } from 'vue'
+
+setup() {
+  onMounted(() =&gt; {
+    console.log('组件挂载完成，DOM 可用了')
+    // 常见用途：发请求、初始化第三方库、订阅事件
+  })
+
+  onUpdated(() =&gt; {
+    console.log('数据变了，DOM 更新了')
+  })
+
+  onUnmounted(() =&gt; {
+    console.log('组件销毁了')
+    // 常见用途：清理定时器、取消订阅、移除事件监听
+  })
+}</code></pre></div>
+<p>完整生命周期顺序：</p>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>钩子</th><th>时机</th></tr></thead><tbody><tr><td>创建</td><td><code class="inline">setup</code></td><td>组件初始化</td></tr><tr><td>挂载</td><td><code class="inline">onBeforeMount</code> / <code class="inline">onMounted</code></td><td>DOM 插入页面前后</td></tr><tr><td>更新</td><td><code class="inline">onBeforeUpdate</code> / <code class="inline">onUpdated</code></td><td>数据变化、DOM 更新前后</td></tr><tr><td>卸载</td><td><code class="inline">onBeforeUnmount</code> / <code class="inline">onUnmounted</code></td><td>组件销毁前后</td></tr></tbody></table></div>
+<p><strong>最常用的是 <code class="inline">onMounted</code> 和 <code class="inline">onUnmounted</code></strong>：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>setup() {
+  let timer = null
+  onMounted(() =&gt; {
+    timer = setInterval(() =&gt; console.log('tick'), 1000)
+  })
+  onUnmounted(() =&gt; {
+    clearInterval(timer)   // 不清理就内存泄漏！
+  })
+}</code></pre></div>
+<blockquote><strong>为什么要配对清理？</strong> 组件销毁后，定时器还在跑，回调里引用的数据已经不存在了——轻则报错，重则内存泄漏。凡是在 <code class="inline">onMounted</code> 里创建的"长期资源"，都要在 <code class="inline">onUnmounted</code> 里清理。</blockquote>
+<h2 id="provide-inject-跨层级传数据">provide / inject：跨层级传数据</h2>
+<p>props 只能父传子。如果父组件想传给"孙组件"甚至更深层，一层层传 props 很麻烦（每层都要声明）。<code class="inline">provide/inject</code> 就是为这个设计的：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// 祖先组件：提供数据
+setup() {
+  const theme = ref('dark')
+  provide('theme', theme)   // 提供，key 是 'theme'
+}
+
+// 任意后代组件：注入数据
+setup() {
+  const theme = inject('theme')   // 注入
+  return { theme }
+}</code></pre></div>
+<p>中间隔多少层都行，后代直接拿到。</p>
+<p><strong>典型场景</strong>：主题、语言、用户信息这类"全局配置"。</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// 提供者
+provide('user', user)
+provide('locale', 'zh-CN')
+
+// 深层消费者
+const user = inject('user', null)   // 第二个参数是默认值</code></pre></div>
+<blockquote>provide 的值如果应该是响应式的，传 ref 或 reactive——这样提供者改了，所有注入者都看到更新。</blockquote>
+<h2 id="composable-逻辑复用的终极形态">composable：逻辑复用的终极形态</h2>
+<p>这是组合式 API 最强大的地方：<strong>把一组相关的响应式逻辑抽成函数，在多个组件里复用</strong>。</p>
+<p>约定上，composable 是以 <code class="inline">use</code> 开头的函数：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// useCounter.js —— 一个可复用的计数器逻辑
+import { ref, computed } from 'vue'
+
+export function useCounter(initial = 0) {
+  const count = ref(initial)
+  const doubled = computed(() =&gt; count.value * 2)
+  const increment = () =&gt; count.value++
+  const decrement = () =&gt; count.value--
+  const reset = () =&gt; count.value = initial
+
+  return { count, doubled, increment, decrement, reset }
+}</code></pre></div>
+<p>在任何组件里用：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>setup() {
+  const counter = useCounter(10)   // 一行接入完整功能
+  return { ...counter }
+}</code></pre></div>
+<p>每个调用 <code class="inline">useCounter</code> 的组件都拿到<strong>独立的一份</strong>状态（因为 ref 在函数内部创建）。这正是组合式 API 比选项式 API 擅长复用的原因。</p>
+<h3 id="实战-usemouse">实战：useMouse</h3>
+<p>一个追踪鼠标位置的 composable：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>import { ref, onMounted, onUnmounted } from 'vue'
+
+export function useMouse() {
+  const x = ref(0)
+  const y = ref(0)
+
+  const update = (e) =&gt; {
+    x.value = e.pageX
+    y.value = e.pageY
+  }
+
+  onMounted(() =&gt; window.addEventListener('mousemove', update))
+  onUnmounted(() =&gt; window.removeEventListener('mousemove', update))
+
+  return { x, y }
+}</code></pre></div>
+<p>注意生命周期钩子也能在 composable 里用——它会自动关联到调用它的组件。这就把"监听鼠标 + 清理监听"这整套逻辑封装起来了。</p>
+<h3 id="实战-usefetch">实战：useFetch</h3>
+<div class="code-block"><div class="code-lang">js</div><pre><code>import { ref, watchEffect } from 'vue'
+
+export function useFetch(url) {
+  const data = ref(null)
+  const loading = ref(true)
+  const error = ref(null)
+
+  watchEffect(async () =&gt; {
+    loading.value = true
+    try {
+      const res = await fetch(url.value)   // url 变化时自动重新请求
+      data.value = await res.json()
+    } catch (e) {
+      error.value = e
+    } finally {
+      loading.value = false
+    }
+  })
+
+  return { data, loading, error }
+}</code></pre></div>
+<p>使用：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>setup() {
+  const url = ref('/api/users/1')
+  const { data, loading, error } = useFetch(url)
+  return { url, data, loading, error }
+}</code></pre></div>
+<p>改 <code class="inline">url.value</code>，自动重新请求——这就是组合式 API 的表达力。</p>
+<h2 id="composable-的约定">composable 的约定</h2>
+<p>写好 composable 的几个要点：</p>
+<ol>
+<li><strong>名字以 <code class="inline">use</code> 开头</strong>——一眼就知道是 composable；</li>
+<li><strong>只在 setup 或生命周期里调用</strong>——因为它们依赖当前组件实例；</li>
+<li><strong>返回 ref 而非 .value</strong>——保持响应性，让调用方决定怎么用；</li>
+<li><strong>副作用要清理</strong>——在 composable 内部用 onUnmounted 配对；</li>
+<li><strong>可以互相调用</strong>——一个 composable 里用另一个，像搭积木。</li>
+</ol>
+<h2 id="小结">小结</h2>
+<div class="table-wrap"><table><thead><tr><th>概念</th><th>作用</th></tr></thead><tbody><tr><td><code class="inline">setup</code></td><td>组合式 API 的入口，只执行一次</td></tr><tr><td><code class="inline">onMounted</code> / <code class="inline">onUnmounted</code></td><td>挂载/销毁时做事，注意配对清理</td></tr><tr><td><code class="inline">provide</code> / <code class="inline">inject</code></td><td>跨层级传数据</td></tr><tr><td>composable</td><td>抽离可复用逻辑，以 <code class="inline">use</code> 开头</td></tr></tbody></table></div>
+<p>右边的 Demo 是一个生命周期实验室——你会看到每个钩子触发的时机，以及 composable 如何工作。</p>
+<blockquote><strong>衔接源码系列</strong>：setup 的执行时机、生命周期钩子的注册原理，在源码手记 09《setup 与生命周期真相》里逐行拆解。</blockquote><section class="demo-section">
+    <div class="demo-head"><h2>动手试试 · 组合式 API 生命周期实验室</h2><a class="demo-open" href="../demos/06-composition.html" target="_blank" rel="noopener">全屏打开 ↗</a></div>
+    <iframe class="demo-frame" src="../demos/06-composition.html" title="组合式 API 生命周期实验室" loading="lazy"></iframe>
+    <p class="demo-tip">这是一个真实 Vue 3 驱动的交互页面，可以直接点击、输入观察效果。</p>
+  </section><div class="article-nav">
+    <a class="prev" href="../guide/05-components.html">← 组件、Props 与事件</a>
+    <a class="next" href="../guide/07-slots.html">插槽与内容分发 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

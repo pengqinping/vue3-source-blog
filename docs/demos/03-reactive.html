@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 03 · 响应式数据实时观察器</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">基础 · Demo 03</span>
+    <h1>响应式数据实时观察器</h1>
+    <p class="demo-desc">对比 ref 和 reactive，修改数据看界面如何响应。</p>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">ref — 装任何值的盒子</h2>
+    <div class="row">
+      <span class="label">JS 里读写要带 .value：</span>
+      <input type="number" v-model.number="count">
+      <button @click="count++">count.value++</button>
+      <button class="ghost" @click="count = 0">重置</button>
+      <span class="badge green">模板直接 {{ count }}</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">reactive — 直接改对象属性</h2>
+    <div class="row">
+      <span class="label">姓名</span>
+      <input v-model="user.name">
+      <span class="label">年龄</span>
+      <input type="number" v-model.number="user.age">
+    </div>
+    <div class="value-box" style="margin-top:12px">
+      user = {{ JSON.stringify(user) }}
+    </div>
+    <div class="hint" style="margin-top:10px">reactive 的对象不用 <code>.value</code>，直接改属性 <code>user.name = ...</code> 即可。</div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">陷阱演示：解构 reactive 会失去响应性</h2>
+    <div class="row">
+      <button class="ghost" @click="testDestructure">点击：改解构出来的 name</button>
+      <span class="badge">{{ destructureResult }}</span>
+    </div>
+    <div class="value-box" style="margin-top:12px">
+      <div>原始对象 user.name = <b>{{ user.name }}</b></div>
+      <div>解构变量 name = <b>{{ looseName }}</b>（改动它界面不会更新）</div>
+    </div>
+    <div class="tip" style="margin-top:10px">正确做法：用 <code>toRefs(user)</code> 解构，每个属性都保持响应。</div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">深层响应</h2>
+    <div class="row">
+      <span class="label">城市</span>
+      <input v-model="user.address.city">
+    </div>
+    <div class="value-box" style="margin-top:12px">user.address.city = {{ user.address.city }}（嵌套对象也是响应式的）</div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, reactive } = Vue
+createApp({
+  setup() {
+    const count = ref(0)
+    const user = reactive({
+      name: '张三',
+      age: 20,
+      address: { city: '北京' }
+    })
+    const looseName = user.name          // 故意解构，失去响应性
+    const destructureResult = ref('还没点')
+    const testDestructure = () => {
+      looseName = '李四'                  // 普通变量赋值，界面不更新
+      destructureResult.value = '已改 looseName，但上面不会变'
+    }
+    return { count, user, looseName, destructureResult, testDestructure }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

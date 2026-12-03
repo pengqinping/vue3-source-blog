@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 04 · computed 与 watch 实战</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">基础 · Demo 04</span>
+    <h1>购物车：computed 与 watch 实战</h1>
+    <p class="demo-desc">改数量看 computed 自动重算，右侧日志看 watch 何时触发。</p>
+  </div>
+
+  <div class="panel">
+    <table>
+      <thead><tr><th>商品</th><th>单价</th><th>数量</th><th>小计</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="item in items" :key="item.id">
+          <td>{{ item.name }}</td>
+          <td>¥{{ item.price }}</td>
+          <td>
+            <button class="ghost" style="padding:2px 9px" @click="changeQty(item, -1)">−</button>
+            <b style="margin:0 8px">{{ item.qty }}</b>
+            <button style="padding:2px 9px" @click="changeQty(item, 1)">+</button>
+          </td>
+          <td>¥{{ item.price * item.qty }}</td>
+          <td><button class="danger" style="padding:2px 9px" @click="remove(item.id)">删</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <div class="label">总件数（computed）</div>
+        <div style="font-size:24px;font-weight:700">{{ count }}</div>
+      </div>
+      <div>
+        <div class="label">总价（computed，自动缓存）</div>
+        <div class="big-num">¥{{ total }}</div>
+      </div>
+    </div>
+    <div class="hint" style="margin-top:12px">
+      computed 有缓存：只有依赖的 items 变化时才重算，多次读取用的是同一份结果。重新计算次数：<b>{{ calcCount }}</b>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">副作用日志</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button class="ghost" @click="logs = []">清空日志</button>
+      <span class="label">watch 监听 items，变化后记录一条</span>
+    </div>
+    <div class="log">
+      <div v-for="(log, i) in logs" :key="i">
+        <span class="dim">[{{ log.time }}]</span> <span class="hot">{{ log.text }}</span>
+      </div>
+      <div v-if="!logs.length" class="dim">改一下上面的数量，日志会出现在这里…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, reactive, computed, watch, ref } = Vue
+createApp({
+  setup() {
+    const items = reactive([
+      { id: 1, name: '苹果', price: 5, qty: 2 },
+      { id: 2, name: '香蕉', price: 3, qty: 4 },
+      { id: 3, name: '橙子', price: 4, qty: 1 }
+    ])
+    const logs = ref([])
+    const calcCount = ref(0)   // 用普通变量记录 computed 重算次数（不进响应式依赖）
+
+    const now = () => new Date().toLocaleTimeString('zh-CN', { hour12: false })
+    const pushLog = (text) => {
+      logs.value.unshift({ time: now(), text })
+      if (logs.value.length > 30) logs.value.pop()
+    }
+
+    // computed：纯函数，只根据 items 算值，不做副作用
+    const total = computed(() => {
+      calcCount.value++
+      return items.reduce((s, i) => s + i.price * i.qty, 0)
+    })
+    const count = computed(() => items.reduce((s, i) => s + i.qty, 0))
+
+    // watch：副作用——在回调里写日志（不在 computed 里写）
+    watch(items, () => {
+      pushLog(`watch 触发：items 变化 → 总价 ¥${total.value}`)
+      localStorage.setItem('cart-demo', JSON.stringify(items))
+    }, { deep: true })
+
+    const changeQty = (item, delta) => { item.qty = Math.max(0, item.qty + delta) }
+    const remove = (id) => {
+      const i = items.findIndex(x => x.id === id)
+      if (i >= 0) items.splice(i, 1)
+    }
+    return { items, total, count, logs, calcCount, changeQty, remove }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

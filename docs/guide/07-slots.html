@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="默认插槽、具名插槽、作用域插槽——插槽让组件从&quot;固定模板&quot;变成&quot;可定制容器&quot;，是高级组件库的基石。">
+<title>入门 07 · 插槽与内容分发 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../guide/index.html">入门到高级</a> / 插槽与内容分发</div>
+  <div class="article-head">
+    <span class="badge blue">进阶</span>
+    <h1>入门 07 · 插槽与内容分发</h1>
+    <p class="digest">默认插槽、具名插槽、作用域插槽——插槽让组件从&quot;固定模板&quot;变成&quot;可定制容器&quot;，是高级组件库的基石。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#props-不够用的地方">props 不够用的地方</a><a href="#默认插槽">默认插槽</a><a href="#具名插槽-多个坑位">具名插槽：多个坑位</a><a href="#作用域插槽-子组件传数据给插槽">作用域插槽：子组件传数据给插槽</a><a href="#动态插槽名">动态插槽名</a><a href="#完整实战-可定制表格">完整实战：可定制表格</a><a href="#什么时候用插槽">什么时候用插槽</a><a href="#小结">小结</a></aside>
+    <article class="markdown"><h2 id="props-不够用的地方">props 不够用的地方</h2>
+<p>props 传的是<strong>数据</strong>。但有时候你想传的是<strong>一段模板</strong>：</p>
+<div class="code-block"><pre><code>┌─────────────────────────┐
+│  Card 组件              │
+│  ┌───────────────────┐  │
+│  │ 这里放什么由父组件决定 │  │  ← 这就是插槽
+│  └───────────────────┘  │
+└─────────────────────────┘</code></pre></div>
+<p>比如一个卡片组件，边框和标题样式由组件自己定，但<strong>内容</strong>要由使用方填。这种"组件留个坑，父组件往里填内容"的机制，就是插槽（slot）。</p>
+<h2 id="默认插槽">默认插槽</h2>
+<p>最简单的插槽——组件里放一个 <code class="inline">&lt;slot&gt;</code> 作为"占位符"：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// 子组件 Card
+const Card = {
+  template: `
+    &lt;div class="card"&gt;
+      &lt;div class="card-header"&gt;卡片标题&lt;/div&gt;
+      &lt;div class="card-body"&gt;
+        &lt;slot&gt;&lt;/slot&gt;   &lt;!-- 父组件的内容会插到这里 --&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  `
+}</code></pre></div>
+<p>父组件在标签之间写内容：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;Card&gt;
+  &lt;p&gt;这段内容会填进 slot 的位置&lt;/p&gt;
+&lt;/Card&gt;</code></pre></div>
+<p>渲染结果：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;div class="card"&gt;
+  &lt;div class="card-header"&gt;卡片标题&lt;/div&gt;
+  &lt;div class="card-body"&gt;
+    &lt;p&gt;这段内容会填进 slot 的位置&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre></div>
+<p><strong>插槽里可以放任何东西</strong>——文字、HTML、甚至其他组件。</p>
+<h3 id="后备内容">后备内容</h3>
+<p>父组件没提供内容时，可以显示默认值：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;slot&gt;这是默认内容&lt;/slot&gt;</code></pre></div>
+<h2 id="具名插槽-多个坑位">具名插槽：多个坑位</h2>
+<p>一个组件需要多个插槽位置时，给它们起名字：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// 子组件 Layout
+const Layout = {
+  template: `
+    &lt;div class="layout"&gt;
+      &lt;header&gt;&lt;slot name="header"&gt;&lt;/slot&gt;&lt;/header&gt;
+      &lt;main&gt;&lt;slot&gt;&lt;/slot&gt;&lt;/main&gt;            &lt;!-- 默认插槽 --&gt;
+      &lt;footer&gt;&lt;slot name="footer"&gt;&lt;/slot&gt;&lt;/footer&gt;
+    &lt;/div&gt;
+  `
+}</code></pre></div>
+<p>父组件用 <code class="inline">v-slot</code>（简写 <code class="inline">#</code>）指定内容去哪个坑：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;Layout&gt;
+  &lt;template #header&gt;
+    &lt;h1&gt;网站标题&lt;/h1&gt;
+  &lt;/template&gt;
+
+  &lt;p&gt;这是主体内容，进默认插槽&lt;/p&gt;
+
+  &lt;template #footer&gt;
+    &lt;p&gt;版权信息&lt;/p&gt;
+  &lt;/template&gt;
+&lt;/Layout&gt;</code></pre></div>
+<ul>
+<li><code class="inline">&lt;template #header&gt;</code>：内容送进名为 <code class="inline">header</code> 的插槽；</li>
+<li>没包在 template 里的内容：送进默认插槽；</li>
+<li><code class="inline">#</code> 是 <code class="inline">v-slot:</code> 的简写，<code class="inline">#header</code> = <code class="inline">v-slot:header</code>。</li>
+</ul>
+<blockquote>旧写法 <code class="inline">slot="header"</code> 已废弃，现在统一用 <code class="inline">v-slot</code> / <code class="inline">#</code>。</blockquote>
+<h2 id="作用域插槽-子组件传数据给插槽">作用域插槽：子组件传数据给插槽</h2>
+<p>这是插槽最强大的形态——<strong>子组件把数据传给父组件写的插槽内容</strong>。</p>
+<p>场景：一个列表组件负责渲染列表和样式，但每一项"长什么样"由父组件决定。父组件需要拿到当前项的数据才能渲染——这就是作用域插槽。</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>// 子组件 TodoList
+const TodoList = {
+  setup() {
+    const items = ref([
+      { id: 1, text: '学 Vue', done: true },
+      { id: 2, text: '写 demo', done: false }
+    ])
+    return { items }
+  },
+  template: `
+    &lt;ul class="todo-list"&gt;
+      &lt;li v-for="item in items" :key="item.id"&gt;
+        &lt;!-- 把 item 作为插槽 prop 传出去 --&gt;
+        &lt;slot name="item" :item="item" :index="item.id"&gt;&lt;/slot&gt;
+      &lt;/li&gt;
+    &lt;/ul&gt;
+  `
+}</code></pre></div>
+<p>父组件接收并使用：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;TodoList&gt;
+  &lt;template #item="{ item, index }"&gt;
+    &lt;span :class="{ done: item.done }"&gt;
+      {{ index }}. {{ item.text }}
+    &lt;/span&gt;
+  &lt;/template&gt;
+&lt;/TodoList&gt;</code></pre></div>
+<p>关键语法：<code class="inline">#item="{ item, index }"</code> —— 等号右边是个解构，接收子组件通过 <code class="inline">&lt;slot :item="..." :index="..."&gt;</code> 传出的所有属性。</p>
+<p><strong>数据流方向总结</strong>：</p>
+<div class="code-block"><pre><code>父 → 子：props（数据）
+子 → 父：emits（事件）
+子 → 父的插槽：slot props（作用域插槽的数据）</code></pre></div>
+<h2 id="动态插槽名">动态插槽名</h2>
+<p>插槽名也可以是动态的：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;template #[dynamicSlotName]&gt;
+  内容
+&lt;/template&gt;</code></pre></div>
+<h2 id="完整实战-可定制表格">完整实战：可定制表格</h2>
+<p>一个用作用域插槽实现的通用表格：</p>
+<div class="code-block"><div class="code-lang">js</div><pre><code>const DataTable = {
+  props: {
+    columns: Array,   // [{ key: 'name', label: '姓名' }, ...]
+    rows: Array
+  },
+  template: `
+    &lt;table class="data-table"&gt;
+      &lt;thead&gt;
+        &lt;tr&gt;
+          &lt;th v-for="col in columns" :key="col.key"&gt;{{ col.label }}&lt;/th&gt;
+          &lt;th&gt;操作&lt;/th&gt;
+        &lt;/tr&gt;
+      &lt;/thead&gt;
+      &lt;tbody&gt;
+        &lt;tr v-for="(row, i) in rows" :key="i"&gt;
+          &lt;td v-for="col in columns" :key="col.key"&gt;
+            &lt;!-- 每个单元格都可通过插槽定制 --&gt;
+            &lt;slot :name="'cell-' + col.key" :row="row" :value="row[col.key]"&gt;
+              {{ row[col.key] }}   &lt;!-- 默认显示原值 --&gt;
+            &lt;/slot&gt;
+          &lt;/td&gt;
+          &lt;td&gt;
+            &lt;slot name="actions" :row="row"&gt;&lt;/slot&gt;
+          &lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/tbody&gt;
+    &lt;/table&gt;
+  `
+}</code></pre></div>
+<p>父组件定制某列：</p>
+<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;DataTable :columns="cols" :rows="users"&gt;
+  &lt;template #cell-status="{ value }"&gt;
+    &lt;span :class="value === 'active' ? 'on' : 'off'"&gt;
+      {{ value === 'active' ? '在线' : '离线' }}
+    &lt;/span&gt;
+  &lt;/template&gt;
+  &lt;template #actions="{ row }"&gt;
+    &lt;button @click="edit(row)"&gt;编辑&lt;/button&gt;
+  &lt;/template&gt;
+&lt;/DataTable&gt;</code></pre></div>
+<p>表格结构由组件管，单元格渲染由父组件定制——这正是 Element Plus、Ant Design Vue 等组件库的实现思路。</p>
+<h2 id="什么时候用插槽">什么时候用插槽</h2>
+<div class="table-wrap"><table><thead><tr><th>需求</th><th>用什么</th></tr></thead><tbody><tr><td>传数据给子组件</td><td>props</td></tr><tr><td>子组件通知父组件</td><td>emits</td></tr><tr><td>往组件里填固定内容</td><td>默认插槽</td></tr><tr><td>多个内容区域</td><td>具名插槽</td></tr><tr><td>子组件的每项是父组件渲染的</td><td>作用域插槽</td></tr></tbody></table></div>
+<h2 id="小结">小结</h2>
+<ul>
+<li>插槽 = 组件里的"内容占位符"；</li>
+<li><strong>默认插槽</strong>：一个坑，<code class="inline">&lt;slot&gt;</code> + 直接写内容；</li>
+<li><strong>具名插槽</strong>：多个坑，<code class="inline">&lt;slot name="x"&gt;</code> + <code class="inline">&lt;template #x&gt;</code>；</li>
+<li><strong>作用域插槽</strong>：子组件传数据给插槽内容，<code class="inline">&lt;slot :prop="v"&gt;</code> + <code class="inline">#x="{ prop }"</code>；</li>
+<li>插槽是构建灵活、可复用组件库的核心工具。</li>
+</ul>
+<p>右边的 Demo 是一个作用域插槽表格——切换定制方式，看内容如何变化。</p>
+<blockquote><strong>衔接源码系列</strong>：插槽编译后是什么？<code class="inline">slots</code> 如何作为 setup 上下文的一部分？见源码手记 09《setup 与生命周期真相》。</blockquote><section class="demo-section">
+    <div class="demo-head"><h2>动手试试 · 作用域插槽表格</h2><a class="demo-open" href="../demos/07-slots.html" target="_blank" rel="noopener">全屏打开 ↗</a></div>
+    <iframe class="demo-frame" src="../demos/07-slots.html" title="作用域插槽表格" loading="lazy"></iframe>
+    <p class="demo-tip">这是一个真实 Vue 3 驱动的交互页面，可以直接点击、输入观察效果。</p>
+  </section><div class="article-nav">
+    <a class="prev" href="../guide/06-composition-api.html">← 组合式 API 深入</a>
+    <a class="next" href="../guide/08-vmodel-deep.html">v-model 进阶与表单 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

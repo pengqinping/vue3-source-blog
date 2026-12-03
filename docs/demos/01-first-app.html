@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 01 · 第一个 Vue 应用</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">基础 · Demo 01</span>
+    <h1>计数器 + 插值实时预览</h1>
+    <p class="demo-desc">点击按钮改变 <code>count</code>，观察界面如何自动更新——这就是"数据驱动视图"。</p>
+  </div>
+
+  <div class="panel">
+    <div class="spread" style="margin-bottom:16px">
+      <div>
+        <div class="label">当前计数 count</div>
+        <div class="big-num">{{ count }}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="label">插值表达式</div>
+        <div class="value-box">{{ 'count × 2 = ' + (count * 2) }}</div>
+      </div>
+    </div>
+    <div class="row">
+      <button @click="decrement">− 减一</button>
+      <button @click="increment">+ 加一</button>
+      <button class="ghost" @click="reset">重置</button>
+      <span class="badge" :class="count > 0 ? 'green' : ''">
+        {{ count > 0 ? '正数' : count < 0 ? '负数' : '零' }}
+      </span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">心智模型</h2>
+    <div class="tip">
+      <code>template</code> 里的 <code>{{ count }}</code> 不是一次性替换，而是一条<b>活的绑定</b>。
+      count 一变，Vue 自动重新执行渲染，只更新变化的部分。
+    </div>
+    <div style="margin-top:12px">
+      <span class="flow-step">点击按钮</span><span class="flow-arrow">→</span>
+      <span class="flow-step">count.value 改变</span><span class="flow-arrow">→</span>
+      <span class="flow-step">自动重新渲染</span><span class="flow-arrow">→</span>
+      <span class="flow-step">DOM 更新</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref } = Vue
+createApp({
+  setup() {
+    const count = ref(0)
+    const increment = () => count.value++
+    const decrement = () => count.value--
+    const reset = () => count.value = 0
+    return { count, increment, decrement, reset }
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

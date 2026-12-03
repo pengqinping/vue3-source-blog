@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 11 · 自定义指令实操</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">高级 · Demo 11</span>
+    <h1>自定义指令实操</h1>
+    <p class="demo-desc">v-focus 自动聚焦、v-copy 一键复制、v-color 动态上色——指令封装 DOM 操作。</p>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">v-focus — 自动聚焦</h2>
+    <div class="row">
+      <button class="ghost" @click="showInput = !showInput">{{ showInput ? '移除输入框' : '显示输入框（自动聚焦）' }}</button>
+      <input v-if="showInput" v-focus placeholder="我应该自动获得焦点，直接打字试试">
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">v-copy — 点击复制</h2>
+    <div class="row">
+      <span class="value-box" style="flex:1">{{ copyText }}</span>
+      <button v-copy="copyText">复制这段文本</button>
+      <span class="badge" :class="copied ? 'green' : ''">{{ copied ? '✓ 已复制' : '等待复制' }}</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">v-color — 动态颜色（带参数与修饰符）</h2>
+    <div class="row">
+      <input v-model="colorValue" placeholder="输入颜色，如 #d8493b">
+      <button class="ghost" @click="bold = !bold">切换粗体修饰符</button>
+    </div>
+    <p v-color.bold="colorValue" class="value-box" style="margin-top:12px">
+      这段文字的颜色由 v-color 指令控制
+    </p>
+    <div class="tip" style="margin-top:10px">
+      <code>v-color.bold="colorValue"</code>：value 是颜色，modifiers.bold 控制是否加粗。
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, watch } = Vue
+createApp({
+  setup() {
+    const showInput = ref(true)
+    const copyText = ref('Vue 3 源码手记 - 从入门到源码')
+    const copied = ref(false)
+    const colorValue = ref('#11844a')
+    const bold = ref(true)
+
+    // 用 watch 观察复制状态变化（v-copy 指令通过一个全局回调通知）
+    watch(copied, (v) => { if (v) setTimeout(() => copied.value = false, 1500) })
+
+    return { showInput, copyText, copied, colorValue, bold }
+  },
+  directives: {
+    // v-focus：挂载时聚焦
+    focus: {
+      mounted(el) { el.focus() }
+    },
+    // v-copy：点击复制
+    copy: {
+      mounted(el, binding) {
+        el._copyHandler = async () => {
+          const text = binding.value || el.textContent
+          try {
+            await navigator.clipboard.writeText(text)
+          } catch {
+            // iframe 中 clipboard 可能受限，降级方案
+            const ta = document.createElement('textarea')
+            ta.value = text; document.body.appendChild(ta); ta.select()
+            document.execCommand('copy'); ta.remove()
+          }
+          el.textContent = '✓ 已复制'
+          // 通过自定义事件通知 Vue
+          el.dispatchEvent(new CustomEvent('copied', { bubbles: true }))
+          setTimeout(() => { el.textContent = '复制这段文本' }, 1200)
+        }
+        el.addEventListener('click', el._copyHandler)
+      },
+      unmounted(el) { el.removeEventListener('click', el._copyHandler) }
+    },
+    // v-color：函数简写，mounted/updated 都调用
+    color: (el, binding) => {
+      el.style.color = binding.value
+      el.style.fontWeight = binding.modifiers.bold ? '700' : '400'
+    }
+  },
+  mounted() {
+    // 监听复制事件，更新 UI 状态
+    document.addEventListener('copied', () => { this.copied = true })
+  }
+}).mount('#app')
+</script>
+</body>
+</html>

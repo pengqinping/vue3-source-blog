@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="KeepAlive 的 LRU 缓存怎么实现？Teleport 怎么把组件传送到任意 DOM？Suspense 如何协调异步加载？本文读 components 目录源码，附 mini KeepAlive 复现 LRU 淘汰全过程。">
+<title>Vue 3 源码系列（10）：KeepAlive LRU 缓存 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
+  <nav>
+    <a href="../index.html">首页</a>
+    <a href="../guide/index.html">入门教程</a>
+    <a href="../source/index.html">源码手记</a>
+  </nav>
+</header>
+<main class="article">
+  <div class="breadcrumb"><a href="../index.html">首页</a> / <a href="../source/index.html">源码手记</a> / KeepAlive LRU 缓存</div>
+  <div class="article-head source-head">
+    <span class="badge dark">源码</span>
+    <h1>Vue 3 源码系列（10）：KeepAlive LRU 缓存</h1>
+    <p class="digest">KeepAlive 的 LRU 缓存怎么实现？Teleport 怎么把组件传送到任意 DOM？Suspense 如何协调异步加载？本文读 components 目录源码，附 mini KeepAlive 复现 LRU 淘汰全过程。</p>
+  </div>
+  <div class="article-layout">
+    <aside class="toc"><div class="toc-title">目录</div><a href="#一-keepalive-一个手写的-lru-缓存">一、KeepAlive：一个手写的 LRU 缓存</a><a href="#二-teleport-把渲染结果-传送-出去">二、Teleport：把渲染结果「传送」出去</a><a href="#三-suspense-异步组件的-事务-协调者">三、Suspense：异步组件的「事务」协调者</a><a href="#四-mini-演示-keepalive-的-lru">四、mini 演示：KeepAlive 的 LRU</a><a href="#五-面试考点小结">五、面试考点小结</a></aside>
+    <article class="markdown"><p><code class="inline">packages/runtime-core/src/components/</code> 目录下有三个「内置组件」：KeepAlive、Teleport、Suspense。它们和普通组件不同——<strong>根本不渲染自己，专职编排渲染行为</strong>。本文逐个拆开。</p>
+<h1 id="一-keepalive-一个手写的-lru-缓存">一、KeepAlive：一个手写的 LRU 缓存</h1>
+<p><code class="inline">KeepAlive.ts</code> 里数据结构只有两件东西：</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// components/KeepAlive.ts（v3.5.46，节选）
+const cache: Cache = new Map()          // key → 缓存的 vnode
+const keys: Keys = new Set()            // ★ Set 有序：天然维护「最近使用顺序」</code></pre></div>
+<p>核心流程（render 函数内）：</p>
+<div class="code-block"><div class="code-lang">ts</div><pre><code>// KeepAlive.ts（节选）
+const key = vnode.key == null ? comp : vnode.key
+if (cache.has(key)) {
+  vnode.el = cachedVNode.el             // ★ 命中：直接复用旧 DOM，不重新创建
+  cachedVNode.el.__vnode = cachedVNode  //    组件状态全在这里，天然保留
+}
+pendingCacheKey = key                   // 渲染完成后真正写入缓存
+// ...渲染结束后：
+cache.set(pendingCacheKey, getInnerChild(instance.subTree))
+keys.add(key)
+if (keys.size &gt; max) pruneCacheEntry(keys.values().next().value!)  // ★ LRU 淘汰</code></pre></div>
+<p>命中的细节最讲究：<code class="inline">keys.delete(key); keys.add(key)</code> 把命中项<strong>移到队尾</strong>（最近使用）；<code class="inline">keys.values().next().value</code> 取<strong>队首</strong>（最久未使用）淘汰。<strong>一个 Map + 一个 Set 就实现了完整 LRU</strong>——这也是高频算法题。</p>
+<p>缓存真正生效靠的是钩子：缓存组件切换时不执行 unmounted，而是执行 <code class="inline">deactivated</code>（停用）；切回来不执行 mounted，而是 <code class="inline">activated</code>。</p>
+<p>include/exclude 的匹配在 <code class="inline">matches()</code> 里：正则或字符串数组逐一比对组件名，白名单外的组件连缓存门都不进。</p>
+<p><img src="../assets/diagrams/10-keepalive.png" alt="KeepAlive LRU 流程" loading="lazy"></p>
+<h1 id="二-teleport-把渲染结果-传送-出去">二、Teleport：把渲染结果「传送」出去</h1>
+<p>普通组件的 DOM 挂在父组件位置，Teleport 让你可以指定 <code class="inline">to="body"</code> 等任意目标。它的实现本质是：</p>
+<ol>
+<li>编译阶段：<code class="inline">&lt;Teleport&gt;</code> 变成一个带 <code class="inline">TELEPORT</code> shapeFlag 的特殊 vnode；</li>
+<li>运行时：<code class="inline">TeleportImpl.mount</code> 直接把 children <strong>挂载到 target 容器</strong>，而组件树上的父子关系保持不变——<strong>虚拟树和真实 DOM 树解耦</strong>；</li>
+<li>props disabled 还能动态切换：切换时把 DOM 从原容器搬回父容器。</li>
+</ol>
+<p>应用场景：Modal、Drawer、全屏 Loading——弹层的 DOM 在 body 下，不受任何祖先的 <code class="inline">transform: scale()</code>、<code class="inline">overflow: hidden</code>、<code class="inline">z-index</code> 上下文影响。</p>
+<h1 id="三-suspense-异步组件的-事务-协调者">三、Suspense：异步组件的「事务」协调者</h1>
+<p>Suspense 解决的问题是：子树里有异步依赖（异步组件、async setup）时，<strong>整个子树要么全部就绪一起显示，要么先显示 fallback</strong>——避免「先渲染一半」的尴尬。</p>
+<p>源码里的关键状态机（<code class="inline">Suspense.ts</code>）：</p>
+<ul>
+<li><code class="inline">isResolved</code> / <code class="inline">isInFallback</code> / <code class="inline">isHydrating</code> 三个布尔位构成状态机；</li>
+<li>异步依赖完成 → <code class="inline">resolve()</code>：把 pendingBranch 的内容一次性 patch 进 DOM；</li>
+<li>中途又来新的异步依赖 → <code class="inline">createFallback</code>：整体退回 fallback，等待新一轮 resolve。</li>
+</ul>
+<p>一个容易被问到的细节：<strong>Suspense 内部的错误会向上冒泡，必须由父级 errorCaptured 捕获</strong>；多个 Suspense 嵌套时，子 Suspense 未 resolve 前父级也处于 pending——它是「传染性」的。</p>
+<h1 id="四-mini-演示-keepalive-的-lru">四、mini 演示：KeepAlive 的 LRU</h1>
+<p><code class="inline">demos/09-mini-keepalive.mjs</code> 复现了缓存 + 命中移尾 + 超限淘汰的完整逻辑，运行实录：</p>
+<div class="code-block"><pre><code>▶ 演示 1：LRU 淘汰（max=3）
+  切换到 TabA：❄️ 首次创建  → 缓存 [TabA]
+  切换到 TabB：❄️ 首次创建  → 缓存 [TabA, TabB]
+  切换到 TabC：❄️ 首次创建  → 缓存 [TabA, TabB, TabC]
+  切换到 TabD：❄️ 首次创建
+      [LRU] 缓存超限，淘汰最久未使用的 "TabA"
+      缓存 [TabB, TabC, TabD]
+  切回 TabA —— 已被淘汰，要重新创建
+  切换到 TabD：✅ 缓存命中（免重建，状态保留）
+      缓存 [TabA, TabB, TabD]      ← TabD 移到了队尾
+
+▶ 演示 2：include 白名单
+  切换到 LoginPage：不在 include 里 → 不缓存，正常卸载</code></pre></div>
+<h1 id="五-面试考点小结">五、面试考点小结</h1>
+<ol>
+<li><strong>KeepAlive 怎么实现缓存？</strong> Map 存 vnode + Set 维护使用顺序，命中复用旧 DOM（状态天然保留），超限淘汰队首（LRU）；</li>
+<li><strong>activated/deactivated 和 mounted/unmounted 的关系？</strong> 缓存组件走前两者，不会被真正销毁重建；</li>
+<li><strong>Teleport 为什么能逃离父级样式影响？</strong> 虚拟树父子关系不变，但真实 DOM 直接挂到指定容器，两者解耦；</li>
+<li><strong>Suspense 什么时候显示 fallback？</strong> 子树存在未完成的异步依赖时整体退回，全部 resolve 后一次性切换显示。</li>
+</ol>
+<blockquote><strong>上一篇</strong>：09《setup 与生命周期的真相》｜<strong>下一篇</strong>：11（终章）《性能优化清单 + 面试考点汇总》</blockquote><div class="article-nav">
+    <a class="prev" href="../source/09.html">← setup 与生命周期真相</a>
+    <a class="next" href="../source/11.html">性能优化与面试考点 →</a>
+  </div></article>
+  </div>
+</main>
+<footer class="footer">
+  <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
+  <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
+</footer>
+<script src="../assets/app.js"></script>
+</body>
+</html>

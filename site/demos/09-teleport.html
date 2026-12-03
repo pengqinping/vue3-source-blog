@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 09 · Teleport + Transition 模态框</title>
+<link rel="stylesheet" href="assets/demo.css">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+</head>
+<body>
+<div id="app" class="demo-wrap" v-cloak>
+  <div class="demo-head">
+    <span class="demo-tag">进阶 · Demo 09</span>
+    <h1>模态框 + 过渡动画</h1>
+    <p class="demo-desc">Teleport 把弹窗送到 body，Transition 让它淡入淡出——两个工具的组合拳。</p>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <button @click="openModal">打开模态框</button>
+      <button class="ghost" @click="showToast">弹出 Toast</button>
+      <span class="badge">弹窗 DOM 被传送到 &lt;body&gt; 下</span>
+    </div>
+    <div class="hint" style="margin-top:14px">
+      这个面板有 <code>overflow:hidden</code>。如果没有 Teleport，弹窗会被裁剪在这里。试试看弹窗实际覆盖整个页面。
+    </div>
+  </div>
+
+  <!-- Teleport 到 body -->
+  <Teleport to="body">
+    <Transition name="fade">
+      <div v-if="isOpen" class="modal-overlay" @click.self="closeModal">
+        <Transition name="pop" appear>
+          <div class="modal-box">
+            <h2 style="margin-top:0">我是模态框</h2>
+            <p>我在 DOM 里位于 &lt;body&gt; 下，不在原来的组件容器里。</p>
+            <div class="row" style="margin-top:16px">
+              <button @click="closeModal">关闭</button>
+              <button class="ghost" @click="isOpen = false">点遮罩也可关</button>
+            </div>
+          </div>
+        </Transition>
+      </div>
+    </Transition>
+  </Teleport>
+
+  <Teleport to="body">
+    <Transition name="toast">
+      <div v-if="toastVisible" class="toast-box">✓ 保存成功！</div>
+    </Transition>
+  </Teleport>
+</div>
+
+<script>
+const { createApp, ref } = Vue
+createApp({
+  setup() {
+    const isOpen = ref(false)
+    const toastVisible = ref(false)
+    const openModal = () => isOpen.value = true
+    const closeModal = () => isOpen.value = false
+    const showToast = () => {
+      toastVisible.value = true
+      setTimeout(() => toastVisible.value = false, 1800)
+    }
+    return { isOpen, toastVisible, openModal, closeModal, showToast }
+  }
+}).mount('#app')
+</script>
+<style>
+.panel { overflow: hidden; }
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.5);
+  display: grid; place-items: center; z-index: 9999;
+}
+.modal-box {
+  background: #fff; border-radius: 12px; padding: 24px 28px;
+  max-width: 360px; box-shadow: 0 20px 60px rgba(0,0,0,.25);
+}
+.toast-box {
+  position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+  background: #1f2329; color: #fff; padding: 10px 20px;
+  border-radius: 8px; z-index: 10000; font-size: 13px;
+}
+/* Transition class */
+.fade-enter-active, .fade-leave-active { transition: opacity .3s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+.pop-enter-active { transition: all .3s cubic-bezier(.34,1.56,.64,1); }
+.pop-enter-from { transform: scale(.8) translateY(20px); opacity: 0; }
+.toast-enter-active, .toast-leave-active { transition: all .3s ease; }
+.toast-enter-from, .toast-leave-to { opacity: 0; transform: translate(-50%, -20px); }
+</style>
+</body>
+</html>
