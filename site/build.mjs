@@ -143,7 +143,7 @@ const guideIndexBody = `<main class="content">
   <div class="breadcrumb"><a href="${gIndexBase}index.html">首页</a> / 入门到高级</div>
   <h1>入门到高级 · 12 篇</h1>
   <p class="lead">从第一个 Vue 应用开始，一路走到手写渲染函数，最后衔接源码系列。每篇都配一个可交互 Demo。</p>
-  <div class="cards">${guideCards("")}</div>
+  <div class="cards">${guideCards(gIndexBase)}</div>
 </main>`;
 fs.writeFileSync(path.join(OUT, "guide", "index.html"), page({ title: "入门到高级", body: guideIndexBody, base: "../", description: "Vue 3 从入门到高级 12 篇教程，每篇配交互 Demo" }));
 
@@ -153,7 +153,7 @@ const sourceIndexBody = `<main class="content">
   <div class="breadcrumb"><a href="${sIndexBase}index.html">首页</a> / 源码手记</div>
   <h1>Vue 3 源码手记 · 12 篇</h1>
   <p class="lead">锁定 Vue v3.5.46 源码，逐篇拆解响应式、编译器、运行时。建议在读完入门系列后再来。</p>
-  <div class="cards">${sourceCards("")}</div>
+  <div class="cards">${sourceCards(sIndexBase)}</div>
 </main>`;
 fs.writeFileSync(path.join(OUT, "source", "index.html"), page({ title: "源码手记", body: sourceIndexBody, base: "../", description: "Vue 3 源码解析 12 篇" }));
 
