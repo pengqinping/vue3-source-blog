@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="模板不总是够用。用 h() 手写 render 函数，理解虚拟 DOM 的本质，掌握模板无法表达的动态场景。">
 <title>入门 10 · 渲染函数与 h() · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -36,25 +37,25 @@
 <p>这时就要用<strong>渲染函数</strong>——直接用 JavaScript 描述界面。</p>
 <h2 id="h-是什么">h() 是什么</h2>
 <p><code class="inline">h()</code> 是 <code class="inline">createElementVNode</code> 的简写，意思是"创建一个虚拟节点（vnode）"。</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>import { h } from 'vue'
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">import { h } from 'vue'
 
 h('div', '你好')   // &lt;div&gt;你好&lt;/div&gt;</code></pre></div>
 <p>三个参数：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>h(
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">h(
   'div',              // 1. 标签名（或组件）
   { class: 'box' },   // 2. props（属性、事件、指令）
   '内容'               // 3. 子节点
 )</code></pre></div>
 <p>等价于模板：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;div class="box"&gt;内容&lt;/div&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;div class="box"&gt;内容&lt;/div&gt;</code></pre></div>
 <h2 id="从模板翻译到-h">从模板翻译到 h()</h2>
 <p>学会"翻译"，就能理解模板最终变成什么：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;!-- 模板 --&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;!-- 模板 --&gt;
 &lt;div class="container" id="app"&gt;
   &lt;h1&gt;{{ title }}&lt;/h1&gt;
   &lt;button @click="increment"&gt;点击 {{ count }}&lt;/button&gt;
 &lt;/div&gt;</code></pre></div>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// 对应的渲染函数
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// 对应的渲染函数
 h('div', { class: 'container', id: 'app' }, [
   h('h1', null, title),
   h('button', { onClick: increment }, `点击 ${count}`)
@@ -68,7 +69,7 @@ h('div', { class: 'container', id: 'app' }, [
 </ul>
 <h2 id="在组件里用-render">在组件里用 render</h2>
 <p>组件可以不写 <code class="inline">template</code>，改用一个 <code class="inline">render</code> 函数：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const Hello = {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const Hello = {
   setup() {
     const name = ref('Vue')
     return { name }
@@ -79,7 +80,7 @@ h('div', { class: 'container', id: 'app' }, [
   }
 }</code></pre></div>
 <p>更常见的写法是在 <code class="inline">setup</code> 里直接返回渲染函数：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const Hello = {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const Hello = {
   setup() {
     const name = ref('Vue')
     return () =&gt; h('h1', `你好，${name.value}`)   // 返回函数
@@ -93,7 +94,7 @@ h('div', { class: 'container', id: 'app' }, [
 <p>第二种写法里，闭包直接捕获了 <code class="inline">name</code>，不需要 <code class="inline">this</code>，而且响应式数据变化时渲染函数会自动重新执行。</p>
 <h2 id="动态标签-模板做不到的事">动态标签：模板做不到的事</h2>
 <p>这是渲染函数最有代表性的场景——标签名由数据决定：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const DynamicHeading = {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const DynamicHeading = {
   props: ['level'],   // 1, 2, 3...
   setup(props, { slots }) {
     return () =&gt; h(
@@ -104,12 +105,12 @@ h('div', { class: 'container', id: 'app' }, [
   }
 }</code></pre></div>
 <p>使用：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;DynamicHeading :level="1"&gt;标题&lt;/DynamicHeading&gt;  &lt;!-- &lt;h1&gt; --&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;DynamicHeading :level="1"&gt;标题&lt;/DynamicHeading&gt;  &lt;!-- &lt;h1&gt; --&gt;
 &lt;DynamicHeading :level="3"&gt;标题&lt;/DynamicHeading&gt;  &lt;!-- &lt;h3&gt; --&gt;</code></pre></div>
 <p>用模板写这个就很别扭（要一堆 v-if），渲染函数一行搞定。</p>
 <h2 id="h-的参数细节">h() 的参数细节</h2>
 <h3 id="props-的写法">props 的写法</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>h('div', {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">h('div', {
   class: ['a', { active: isActive }],   // class 支持数组+对象
   style: { color: 'red', fontSize: '16px' },
   id: 'my-id',
@@ -120,7 +121,7 @@ h('div', { class: 'container', id: 'app' }, [
   innerHTML: '&lt;b&gt;原始 HTML&lt;/b&gt;'         // 谨慎使用
 })</code></pre></div>
 <h3 id="子节点">子节点</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// 文本
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// 文本
 h('p', '纯文本')
 
 // 多个子节点（数组）
@@ -137,10 +138,10 @@ h('div', null, {
 })</code></pre></div>
 <h3 id="渲染组件">渲染组件</h3>
 <p><code class="inline">h()</code> 第一个参数也可以是组件对象：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>h(MyButton, { color: 'red' }, '点我')</code></pre></div>
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">h(MyButton, { color: 'red' }, '点我')</code></pre></div>
 <p>等价于 <code class="inline">&lt;MyButton color="red"&gt;点我&lt;/MyButton&gt;</code>。</p>
 <h2 id="v-if-v-for-的渲染函数写法">v-if / v-for 的渲染函数写法</h2>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// v-if → JS 条件
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// v-if → JS 条件
 h('div', null, isShow.value ? h('p', '显示') : null)
 
 // v-for → JS map
@@ -150,7 +151,7 @@ h('ul', null,
 <p>看出来了吗？<strong>模板的指令在渲染函数里就是普通 JavaScript</strong>——条件用三元/if，循环用 map。这就是为什么渲染函数更灵活。</p>
 <h2 id="虚拟-dom-h-返回的是什么">虚拟 DOM：h() 返回的是什么</h2>
 <p><code class="inline">h()</code> 返回的不是真实 DOM，而是一个<strong>描述 DOM 的普通 JS 对象</strong>——这就是虚拟节点（vnode）：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>h('div', { id: 'app' }, '你好')
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">h('div', { id: 'app' }, '你好')
 // 大致长这样（简化）：
 {
   type: 'div',
@@ -169,7 +170,7 @@ h('ul', null,
 <p><code class="inline">h()</code> 就是手动写"渲染函数 → vnode 树"这一步。</p>
 <h2 id="jsx-更好用的语法糖">JSX：更好用的语法糖</h2>
 <p>写 <code class="inline">h('div', {...}, [...])</code> 嵌套多了很难读，JSX 是更直观的写法：</p>
-<div class="code-block"><div class="code-lang">jsx</div><pre><code>// 需要 @vitejs/plugin-vue-jsx
+<div class="code-block"><div class="code-lang">jsx</div><pre><code class="language-javascript">// 需要 @vitejs/plugin-vue-jsx
 const App = () =&gt; (
   &lt;div class="container"&gt;
     &lt;h1&gt;{title.value}&lt;/h1&gt;
@@ -204,6 +205,7 @@ const App = () =&gt; (
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

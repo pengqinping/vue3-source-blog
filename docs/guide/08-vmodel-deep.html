@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="组件上的 v-model、多个 v-model、自定义修饰符——彻底搞懂这个语法糖的展开形式，表单处理不再混乱。">
 <title>入门 08 · v-model 进阶与表单 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -28,15 +29,15 @@
     <aside class="toc"><div class="toc-title">目录</div><a href="#回顾-v-model-是语法糖">回顾：v-model 是语法糖</a><a href="#组件上的-v-model">组件上的 v-model</a><a href="#多个-v-model">多个 v-model</a><a href="#v-model-修饰符">v-model 修饰符</a><a href="#表单控件全览">表单控件全览</a><a href="#表单校验的思路">表单校验的思路</a><a href="#小结">小结</a></aside>
     <article class="markdown"><h2 id="回顾-v-model-是语法糖">回顾：v-model 是语法糖</h2>
 <p>在原生输入框上，<code class="inline">v-model</code> 等价于"绑 value + 监听 input"：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input v-model="name"&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;input v-model="name"&gt;
 &lt;!-- 等价于 --&gt;
 &lt;input :value="name" @input="name = $event.target.value"&gt;</code></pre></div>
 <p>这个理解是掌握进阶用法的基础。因为<strong>组件上的 v-model，本质是同一套思路的推广</strong>。</p>
 <h2 id="组件上的-v-model">组件上的 v-model</h2>
 <p>组件也可以支持 v-model：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;MyInput v-model="username" /&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;MyInput v-model="username" /&gt;</code></pre></div>
 <p>它等价于什么？</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;MyInput
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;MyInput
   :modelValue="username"
   @update:modelValue="username = $event"
 /&gt;</code></pre></div>
@@ -46,7 +47,7 @@
 <li>默认监听一个叫 <strong><code class="inline">update:modelValue</code></strong> 的事件。</li>
 </ul>
 <p>所以子组件要支持 v-model，只需做两件事：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const MyInput = {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const MyInput = {
   props: ['modelValue'],        // 1. 接收 modelValue
   emits: ['update:modelValue'], // 2. 声明更新事件
   template: `
@@ -62,12 +63,12 @@
 <p><strong>这不是 Vue 的特殊机制，就是 props + emits 的组合</strong>——v-model 只是把这套常见模式封装成了语法糖。</p>
 <h2 id="多个-v-model">多个 v-model</h2>
 <p>一个组件可以同时双向绑定多个值：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;UserForm
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;UserForm
   v-model:name="user.name"
   v-model:age="user.age"
 /&gt;</code></pre></div>
 <p>子组件：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const UserForm = {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const UserForm = {
   props: ['name', 'age'],
   emits: ['update:name', 'update:age'],
   template: `
@@ -84,14 +85,14 @@
 <h2 id="v-model-修饰符">v-model 修饰符</h2>
 <h3 id="内置修饰符">内置修饰符</h3>
 <p>原生输入上的三个修饰符：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input v-model.trim="name"&gt;     &lt;!-- 自动去首尾空格 --&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;input v-model.trim="name"&gt;     &lt;!-- 自动去首尾空格 --&gt;
 &lt;input v-model.number="age"&gt;    &lt;!-- 自动转数字 --&gt;
 &lt;input v-model.lazy="msg"&gt;      &lt;!-- 失焦/回车才同步，不是每次输入 --&gt;</code></pre></div>
 <h3 id="自定义修饰符">自定义修饰符</h3>
 <p>组件可以定义自己的修饰符。比如实现一个 <code class="inline">.uppercase</code>：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;MyInput v-model.uppercase="text" /&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;MyInput v-model.uppercase="text" /&gt;</code></pre></div>
 <p>子组件通过 <code class="inline">modelModifiers</code> prop 拿到修饰符对象：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const MyInput = {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const MyInput = {
   props: {
     modelValue: String,
     modelModifiers: { default: () =&gt; ({}) }   // 自动传入的修饰符
@@ -113,7 +114,7 @@
 <p>带参数的 v-model，修饰符 prop 叫 <code class="inline">{参数名}Modifiers</code>，例如 <code class="inline">v-model:name.uppercase</code> → <code class="inline">nameModifiers</code>。</p>
 <h2 id="表单控件全览">表单控件全览</h2>
 <p>不同控件上 v-model 绑定的值类型不同：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;!-- 文本：字符串 --&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;!-- 文本：字符串 --&gt;
 &lt;input v-model="text"&gt;
 
 &lt;!-- 多行文本：字符串 --&gt;
@@ -143,7 +144,7 @@
 &lt;/select&gt;</code></pre></div>
 <h3 id="checkbox-的-true-false-值">checkbox 的 true/false 值</h3>
 <p>默认是 true/false，可以自定义：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;input
   type="checkbox"
   v-model="status"
   :true-value="'active'"
@@ -151,7 +152,7 @@
 &gt;</code></pre></div>
 <h3 id="select-的-value-绑定">select 的 value 绑定</h3>
 <p>option 的 value 可以是对象（不只是字符串）：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;select v-model="selected"&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;select v-model="selected"&gt;
   &lt;option v-for="u in users" :key="u.id" :value="u"&gt;
     {{ u.name }}
   &lt;/option&gt;
@@ -159,7 +160,7 @@
 <p>此时 <code class="inline">selected</code> 是整个对象，非常方便。</p>
 <h2 id="表单校验的思路">表单校验的思路</h2>
 <p>Vue 本身不做表单校验，但组合式 API 让这变得简单：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>setup() {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">setup() {
   const form = reactive({ email: '', password: '' })
   const errors = reactive({})
 
@@ -177,7 +178,7 @@
   return { form, errors, submit }
 }</code></pre></div>
 <p>模板显示错误：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input v-model="form.email"&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;input v-model="form.email"&gt;
 &lt;span class="error"&gt;{{ errors.email }}&lt;/span&gt;</code></pre></div>
 <p>生产项目通常用 VeeValidate 等库，但原理就是"用响应式数据存错误 + computed/watch 触发校验"。</p>
 <h2 id="小结">小结</h2>
@@ -198,6 +199,7 @@
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

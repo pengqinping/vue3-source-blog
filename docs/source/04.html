@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="watch 的 flush 选项在源码里走了三条不同路径；nextTick 就是「排队到微任务刷新后面」。本文读 scheduler.ts 的 queueJob 与 flushJobs，附 mini 实现：同 tick 改三次只回调一次。">
 <title>Vue 3 源码系列（04）：watch 与调度器 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -30,7 +31,7 @@
 <p>答案是各一次。数据层面：Set 队列去重；DOM 层面：三次修改合并成一次 patch。所有秘密都藏在 <code class="inline">packages/runtime-core/src/scheduler.ts</code> 里。</p>
 <h1 id="一-dowatch-flush-选项的三条岔路">一、doWatch：flush 选项的三条岔路</h1>
 <p><code class="inline">packages/runtime-core/src/apiWatch.ts</code>（v3.5.46）的 <code class="inline">doWatch</code> 里，watch 的核心配置只有一段——根据 flush 把「变化时的任务」扔到不同地方：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// apiWatch.ts doWatch（节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// apiWatch.ts doWatch（节选）
 if (flush === 'post') {
   baseWatchOptions.scheduler = (job) =&gt; {
     queuePostRenderEffect(job, instance &amp;&amp; instance.suspense)
@@ -47,7 +48,7 @@ if (flush === 'post') {
 <div class="table-wrap"><table><thead><tr><th>flush</th><th>执行时机</th><th>典型用途</th></tr></thead><tbody><tr><td><code class="inline">pre</code>（默认）</td><td>组件更新<strong>前</strong>、同一队列去重</td><td>一般侦听</td></tr><tr><td><code class="inline">post</code></td><td>组件更新<strong>后</strong>（post 队列）</td><td>要读更新后的 DOM</td></tr><tr><td><code class="inline">sync</code></td><td>不排队，变化即执行</td><td>需要严格同步场景（少用，改几次跑几次）</td></tr></tbody></table></div>
 <p>另外两个常见选项在源码里也一目了然：<code class="inline">immediate</code> 对应 <code class="inline">runsImmediately</code>（创建时先跑一遍回调）；<code class="inline">deep</code> 对应 watcher 内部的 <code class="inline">traverse</code>——<strong>本质就是把对象整棵树递归读一遍，让每个属性都被 track 上</strong>，没什么黑魔法。</p>
 <h1 id="二-queuejob-set-去重-微任务刷新">二、queueJob：Set 去重 + 微任务刷新</h1>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// scheduler.ts（v3.5.46，节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// scheduler.ts（v3.5.46，节选）
 export function queueJob(job: SchedulerJob): void {
   if (
     !queue.length ||
@@ -66,7 +67,7 @@ function flushJobs() {
   currentFlushPromise = resolvedPromise.then(flushJobs)
 }</code></pre></div>
 <p>而真正的 <code class="inline">flushJobs</code> 执行阶段：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// scheduler.ts flushJobs（节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// scheduler.ts flushJobs（节选）
 for (flushIndex = 0; flushIndex &lt; queue.length; flushIndex++) {
   const job = queue[flushIndex]
   // job 排序发生在入队阶段：按 id（组件 uid）升序 → 父组件先于子组件
@@ -80,7 +81,7 @@ if (queue.length || pendingPostFlushCbs.length) {
 <p><img src="../assets/diagrams/04-scheduler.png" alt="调度器 flushJobs 时序" loading="lazy"></p>
 <h1 id="三-nexttick-的真相">三、nextTick 的真相</h1>
 <p>源码里 <code class="inline">nextTick</code> 就一句话（<code class="inline">runtime-core/src/scheduler.ts</code>）：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>export function nextTick(fn?: () =&gt; void) {
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">export function nextTick(fn?: () =&gt; void) {
   return fn ? currentFlushPromise!.then(fn) : currentFlushPromise
 }</code></pre></div>
 <p><strong>nextTick 不是 Vue 自己的定时器，它只是把你的回调排到「本轮 DOM 刷新」这个微任务后面</strong>。同一微任务循环里先执行所有组件更新，再执行你的回调——所以你在 nextTick 里拿到的永远是最新 DOM。</p>
@@ -112,6 +113,7 @@ if (queue.length || pendingPostFlushCbs.length) {
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

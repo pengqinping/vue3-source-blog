@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="组件渲染、watch、computed 背后都是同一个东西：effect。本文用真实源码讲透 activeSub、ReactiveEffect.run，以及 Vue 3.5 刚重构的 Dep/Link 双向链表，附分支切换死依赖演示。">
 <title>Vue 3 源码系列（02）：effect 与依赖收集的心脏 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -35,14 +36,14 @@
 </ul>
 <h1 id="一-activesub-全世界的-现在谁在跑">一、activeSub：全世界的「现在谁在跑」</h1>
 <p><code class="inline">packages/reactivity/src/effect.ts</code> 里有一个全局变量：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// effect.ts L39
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// effect.ts L39
 export let activeSub: Subscriber | undefined</code></pre></div>
 <p>约定只有一条：<strong>任何函数执行前，把自己赋给 <code class="inline">activeSub</code>；执行完，恢复原值</strong>。Proxy 的 get 拦截里 track 只认它——没有 activeSub（比如事件回调里随手读了个属性），就不做任何记录。</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// 伪代码还原
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// 伪代码还原
 effect(() =&gt; state.count)     // 读取发生在 run() 内部
 //     ↑ 执行前置位 activeSub = 这个effect，读取时 track 记账，执行后还原</code></pre></div>
 <h1 id="二-reactiveeffect-run-逐行看真实源码">二、ReactiveEffect.run：逐行看真实源码</h1>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// effect.ts class ReactiveEffect 的 run()（v3.5.46，节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// effect.ts class ReactiveEffect 的 run()（v3.5.46，节选）
 run(): T {
   if (!(this.flags &amp; EffectFlags.ACTIVE)) {
     return this.fn()          // 已 stop：裸跑，不再收集依赖
@@ -65,14 +66,14 @@ run(): T {
 }</code></pre></div>
 <p>六个 ★ 就是 run 的全部逻辑，没有魔法。重点拆两个：</p>
 <p><strong>① cleanupEffect + ⑤ cleanupDeps：解决「死依赖」</strong>。设想：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>watchEffect(() =&gt; {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">watchEffect(() =&gt; {
   state.ok ? renderA(state.a) : renderB(state.b)
 })</code></pre></div>
 <p>第一次执行只读了 <code class="inline">ok</code> 和 <code class="inline">a</code>。之后 <code class="inline">ok</code> 变成 false，第二次执行只读了 <code class="inline">ok</code> 和 <code class="inline">b</code>——此时 effect 还记着上一轮的 <code class="inline">a</code> 依赖。如果不清理，<strong>改 <code class="inline">a</code> 也会触发这个 effect 白跑一次</strong>。所以 Vue 每次重跑前先清理旧依赖，跑完后再解除没再用到的。</p>
 <p><strong>③ + ⑥ prevEffect 压栈恢复：支持嵌套</strong>。effect 里再创建 effect（组件里嵌子组件很常见），内层跑完必须把 <code class="inline">activeSub</code> 还给外层，否则外层后续的读取全部记错账。</p>
 <h1 id="三-3-5-重构-为什么-dep-不用-set-了">三、3.5 重构：为什么 Dep 不用 Set 了</h1>
 <p>老版本（3.4 及以前）每个 key 挂一个 <code class="inline">Set&lt;Effect&gt;</code>，effect 身上存 <code class="inline">Set&lt;Dep&gt;</code>。3.5 换成了<strong>双向链表</strong>——这是 Vue 3.5 响应式性能提升约 40% 的关键。</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// dep.ts —— Link 类（v3.5.46）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// dep.ts —— Link 类（v3.5.46）
 export class Link {
   version: number
   nextDep?: Link    // 同一个 effect 的下一条依赖
@@ -95,7 +96,7 @@ export class Link {
 </ul>
 <h1 id="四-手写-mini-effect-双向清理">四、手写 mini effect + 双向清理</h1>
 <p>完整代码 <code class="inline">demos/02-mini-effect.mjs</code>，这里看运行实录（简化版用数组模拟双向记录）：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>function track(target, key) {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">function track(target, key) {
   if (!activeSub) return
   const dep = getDep(target, key)
   dep.add(activeSub)           // dep -&gt; effect（trigger 用）
@@ -130,6 +131,7 @@ export class Link {
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

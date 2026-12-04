@@ -1,5 +1,15 @@
-// 站点轻量交互：代码复制按钮 + 目录高亮
+// 站点轻量交互：代码高亮 + 代码复制按钮 + 目录高亮
 (function () {
+  // 代码语法高亮（highlight.js 本地文件，未注册的语言自动跳过）
+  if (window.hljs) {
+    document.querySelectorAll("pre code[class*='language-']").forEach((el) => {
+      const m = el.className.match(/language-([\w-]+)/);
+      const name = m && m[1];
+      if (name && !window.hljs.getLanguage(name)) return;
+      try { window.hljs.highlightElement(el); } catch (e) { /* 忽略 */ }
+    });
+  }
+
   // 给代码块加复制按钮
   document.querySelectorAll(".code-block").forEach((block) => {
     const btn = document.createElement("button");

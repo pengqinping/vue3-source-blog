@@ -53,6 +53,8 @@ if (fs.existsSync(DEMOS_SRC)) {
 // 复制样式与脚本
 fs.copyFileSync(path.join(SITE_DIR, "assets", "style.css"), path.join(OUT, "assets", "style.css"));
 fs.copyFileSync(path.join(SITE_DIR, "assets", "app.js"), path.join(OUT, "assets", "app.js"));
+fs.copyFileSync(path.join(SITE_DIR, "assets", "highlight.min.js"), path.join(OUT, "assets", "highlight.min.js"));
+fs.copyFileSync(path.join(SITE_DIR, "assets", "favicon.svg"), path.join(OUT, "assets", "favicon.svg"));
 
 const levelColor = { 基础: "green", 进阶: "blue", 高级: "purple" };
 
@@ -82,6 +84,7 @@ function page({ title, body, base = "", description = "", extraHead = "" }) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="${esc(description || SITE.subtitle)}">
 <title>${esc(title)} · ${esc(SITE.title)}</title>
+<link rel="icon" type="image/svg+xml" href="${base}assets/favicon.svg">
 <link rel="stylesheet" href="${base}assets/style.css">
 ${extraHead}
 </head>
@@ -89,6 +92,7 @@ ${extraHead}
 ${nav(base)}
 ${body}
 ${footer()}
+<script src="${base}assets/highlight.min.js"></script>
 <script src="${base}assets/app.js"></script>
 </body>
 </html>`;

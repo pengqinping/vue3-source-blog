@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="setup 比 created 还早？onMounted 到底做了什么？父子组件 mounted 谁先谁后？本文读 component.ts 与 apiLifecycle.ts 真实源码，附 mini 组件系统运行实录还原生命周期顺序。">
 <title>Vue 3 源码系列（09）：setup 与生命周期的真相 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -42,7 +43,7 @@
 <p><strong>setup 比 created 早</strong>的答案就在第 ② 步：选项式 API 的 created 是在 <code class="inline">setupComponent</code> 内部「处理完 setup 之后」再被以钩子形式调用的——setup 在组件创建的最开始执行，它就是组合式 API 替代 beforeCreate/created 的位置。</p>
 <h1 id="二-onmounted-的本质-往实例上挂数组">二、onMounted 的本质：往实例上挂数组</h1>
 <p><code class="inline">packages/runtime-core/src/apiLifecycle.ts</code>（v3.5.46）：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// apiLifecycle.ts（节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// apiLifecycle.ts（节选）
 export function injectHook(type, hook, target = currentInstance, prepend = false) {
   if (target) {
     const hooks = target[type] || (target[type] = [])   // ★ instance.m = [fn]
@@ -101,6 +102,7 @@ export function injectHook(type, hook, target = currentInstance, prepend = false
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

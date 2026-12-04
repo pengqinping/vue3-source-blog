@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="把前 11 篇的疑问串成一张地图，自然过渡到「源码手记」12 篇系列。学完这篇，你就具备了读 Vue 源码的全部前置知识。">
 <title>入门 12 · 从使用走向源码 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -28,7 +29,7 @@
     <aside class="toc"><div class="toc-title">目录</div><a href="#你已经在-无意识地使用源码">你已经在&quot;无意识地使用源码&quot;</a><a href="#一张地图-从你的代码到-vue-内核">一张地图：从你的代码到 Vue 内核</a><a href="#把-12-个疑问映射到-12-篇源码">把 12 个疑问映射到 12 篇源码</a><a href="#读源码前的三个准备">读源码前的三个准备</a><a href="#从入门到源码-一个具体例子">从入门到源码：一个具体例子</a><a href="#学习路径建议">学习路径建议</a><a href="#结语">结语</a></aside>
     <article class="markdown"><h2 id="你已经在-无意识地使用源码">你已经在"无意识地使用源码"</h2>
 <p>回想前 11 篇，你写过这样的代码：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const count = ref(0)
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const count = ref(0)
 const doubled = computed(() =&gt; count.value * 2)
 watch(count, (n) =&gt; save(n))</code></pre></div>
 <p>你用了 <code class="inline">ref</code>、<code class="inline">computed</code>、<code class="inline">watch</code>。但你有没有想过：</p>
@@ -88,26 +89,26 @@ watch(count, (n) =&gt; save(n))</code></pre></div>
 <p>本项目在 <code class="inline">source-ref/</code> 备份了这些关键文件，并附带 MIT 许可和溯源说明。</p>
 <h3 id="3-会跑-mini-实现">3. 会跑 mini 实现</h3>
 <p>源码系列每篇都配一个"手写 mini 实现"——用不到 100 行复现核心机制。这些代码在 <code class="inline">demos/</code> 目录，<code class="inline">node</code> 直接能跑：</p>
-<div class="code-block"><div class="code-lang">bash</div><pre><code>node demos/01-mini-reactive.mjs     # Proxy 拦截 + track/trigger
+<div class="code-block"><div class="code-lang">bash</div><pre><code class="language-bash">node demos/01-mini-reactive.mjs     # Proxy 拦截 + track/trigger
 node demos/03-mini-ref-computed.mjs # ref 拦截点 + computed 脏标记
 node demos/07-mini-diff.mjs         # diff 五步走 + LIS</code></pre></div>
 <p><strong>先跑 mini，再读源码</strong>——mini 实现去掉了边界情况和优化细节，保留了核心骨架，是理解真实源码的最佳跳板。</p>
 <h2 id="从入门到源码-一个具体例子">从入门到源码：一个具体例子</h2>
 <p>把整个链条走一遍，你就明白"用法"和"源码"如何衔接。</p>
 <h3 id="用法层-你写的代码">用法层（你写的代码）</h3>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;p&gt;{{ count }}&lt;/p&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;p&gt;{{ count }}&lt;/p&gt;
 &lt;button @click="count++"&gt;+1&lt;/button&gt;</code></pre></div>
 <h3 id="编译层-vue-把模板变成">编译层（Vue 把模板变成）</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>function render(ctx) {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">function render(ctx) {
   return h('p', null, ctx.count)
 }</code></pre></div>
 <p>模板编译器还会在 <code class="inline">ctx.count</code> 上做文章——<code class="inline">proxyRefs</code> 帮你自动解包 ref，所以模板里不用 <code class="inline">.value</code>。</p>
 <h3 id="响应式层-你改数据时会发生什么">响应式层（你改数据时会发生什么）</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>count.value++          // RefImpl 的 set 拦截
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">count.value++          // RefImpl 的 set 拦截
   → dep.trigger()      // 通知依赖
     → 执行 render      // 重新生成 vnode</code></pre></div>
 <h3 id="渲染层-vnode-变-dom">渲染层（vnode 变 DOM）</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>render() → 新 vnode
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">render() → 新 vnode
   → patch(旧 vnode, 新 vnode)
     → 发现只有文字变了
       → 只更新那一个 textNode</code></pre></div>
@@ -150,6 +151,7 @@ node demos/07-mini-diff.mjs         # diff 五步走 + LIS</code></pre></div>
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="响应式是 Vue 的心脏。用最直观的方式讲清 ref 与 reactive 的区别、各自的使用场景，以及 .value 背后的原因。">
 <title>入门 03 · 响应式：ref 与 reactive · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -28,21 +29,21 @@
     <aside class="toc"><div class="toc-title">目录</div><a href="#响应式到底在解决什么问题">响应式到底在解决什么问题</a><a href="#ref-装任何值的-响应式盒子">ref：装任何值的&quot;响应式盒子&quot;</a><a href="#reactive-直接让对象响应式">reactive：直接让对象响应式</a><a href="#ref-还是-reactive-怎么选">ref 还是 reactive？怎么选</a><a href="#深层响应-嵌套对象也是响应的">深层响应：嵌套对象也是响应的</a><a href="#readonly-防止误改">readonly：防止误改</a><a href="#torefs-安全解构-reactive">toRefs：安全解构 reactive</a><a href="#小结">小结</a></aside>
     <article class="markdown"><h2 id="响应式到底在解决什么问题">响应式到底在解决什么问题</h2>
 <p>先看一段"不响应"的代码：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>let count = 0
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">let count = 0
 let doubled = count * 2
 
 count = 1
 console.log(doubled)   // 还是 0！它不会跟着变</code></pre></div>
 <p>普通 JavaScript 变量之间没有任何"联动"关系。<code class="inline">doubled</code> 在赋值的那一刻就算好了，之后 <code class="inline">count</code> 怎么变都和它无关。</p>
 <p>Vue 的响应式要解决的就是这件事：<strong>当数据变化时，自动重新计算依赖它的东西，并更新界面</strong>。</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const count = ref(0)
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const count = ref(0)
 const doubled = computed(() =&gt; count.value * 2)
 
 count.value = 1
 console.log(doubled.value)   // 2！自动重算了</code></pre></div>
 <h2 id="ref-装任何值的-响应式盒子">ref：装任何值的"响应式盒子"</h2>
 <p><code class="inline">ref</code> 可以包装<strong>任何类型</strong>的值——数字、字符串、对象都行：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const count = ref(0)                    // 数字
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const count = ref(0)                    // 数字
 const name = ref('Vue')                 // 字符串
 const user = ref({ name: '张三', age: 20 })  // 对象</code></pre></div>
 <p>读写规则：</p>
@@ -53,7 +54,7 @@ const user = ref({ name: '张三', age: 20 })  // 对象</code></pre></div>
 <h3 id="为什么必须有-value">为什么必须有 .value</h3>
 <p>因为原始值（number、string、boolean）没有"属性"可以被监听。Vue 没有办法拦截"一个变量的重新赋值"——那是纯粹的内存写入。</p>
 <p>唯一的办法是把值<strong>装进一个对象</strong>，给这个对象一个 <code class="inline">value</code> 属性。读写 <code class="inline">.value</code> 就是读写对象属性，这才有拦截的机会。</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// 概念示意（不是真实源码）
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// 概念示意（不是真实源码）
 const myRef = {
   get value()  { track(); return inner },   // 读：记下"谁在看我"
   set value(v) { inner = v; trigger() }     // 写：通知"看我的人"重新执行
@@ -61,12 +62,12 @@ const myRef = {
 <p>这就是 <code class="inline">.value</code> 的全部理由——<strong>它不是语法糖，是拦截点本身</strong>。丢掉 <code class="inline">.value</code>，就丢掉了响应式。</p>
 <h2 id="reactive-直接让对象响应式">reactive：直接让对象响应式</h2>
 <p><code class="inline">reactive</code> 只接受对象，用起来更自然——不需要 <code class="inline">.value</code>：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const user = reactive({ name: '张三', age: 20 })
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const user = reactive({ name: '张三', age: 20 })
 
 user.age = 21           // 直接改，没有 .value
 console.log(user.age)   // 21</code></pre></div>
 <p>模板里也直接用：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;p&gt;{{ user.name }} 今年 {{ user.age }} 岁&lt;/p&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;p&gt;{{ user.name }} 今年 {{ user.age }} 岁&lt;/p&gt;</code></pre></div>
 <p><code class="inline">reactive</code> 的底层是 <code class="inline">Proxy</code>——它给整个对象套了一层代理，拦截所有属性的读写。和 <code class="inline">ref</code> 的关系是：</p>
 <blockquote><code class="inline">ref</code> 用 <code class="inline">.value</code> 这个"属性"来拦截；<code class="inline">reactive</code> 用 <code class="inline">Proxy</code> 拦截对象的每个属性。</blockquote>
 <h2 id="ref-还是-reactive-怎么选">ref 还是 reactive？怎么选</h2>
@@ -74,7 +75,7 @@ console.log(user.age)   // 21</code></pre></div>
 <div class="table-wrap"><table><thead><tr><th>场景</th><th>推荐</th></tr></thead><tbody><tr><td>基础类型（数字、字符串、布尔）</td><td><code class="inline">ref</code></td></tr><tr><td>需要重新赋值的对象（如 <code class="inline">user = {...}</code>）</td><td><code class="inline">ref</code></td></tr><tr><td>结构固定的对象/数组</td><td><code class="inline">reactive</code></td></tr><tr><td>通用逻辑封装（composable）</td><td><code class="inline">ref</code></td></tr></tbody></table></div>
 <p><strong>一个更简单的经验法则</strong>：默认全用 <code class="inline">ref</code>，只有当你明确想省掉 <code class="inline">.value</code> 且对象结构稳定时才用 <code class="inline">reactive</code>。</p>
 <p>为什么？因为 <code class="inline">ref</code> 能装任何东西，不会有"忘了用 reactive 导致不响应"的坑。而 <code class="inline">reactive</code> 有两个经典陷阱：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// 陷阱 1：解构会失去响应性
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// 陷阱 1：解构会失去响应性
 const user = reactive({ name: '张三' })
 const { name } = user      // ❌ name 变成了普通变量！
 name = '李四'              // 界面不会更新
@@ -83,11 +84,11 @@ name = '李四'              // 界面不会更新
 let user = reactive({ name: '张三' })
 user = { name: '李四' }    // ❌ 新对象没被代理</code></pre></div>
 <p>用 <code class="inline">ref</code> 就没这些问题：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const user = ref({ name: '张三' })
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const user = ref({ name: '张三' })
 user.value = { name: '李四' }    // ✅ 整个替换也没问题</code></pre></div>
 <h2 id="深层响应-嵌套对象也是响应的">深层响应：嵌套对象也是响应的</h2>
 <p>无论是 <code class="inline">ref</code> 还是 <code class="inline">reactive</code>，嵌套的对象属性都是响应式的：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const user = reactive({
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const user = reactive({
   name: '张三',
   address: { city: '北京' }
 })
@@ -102,7 +103,7 @@ user.address.city = '上海'   // ✅ 深层属性也响应</code></pre></div>
 <p>这是性能优化的高级技巧，入门阶段知道存在即可。</p>
 <h2 id="readonly-防止误改">readonly：防止误改</h2>
 <p>想让数据只读？用 <code class="inline">readonly</code>：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const original = reactive({ count: 0 })
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const original = reactive({ count: 0 })
 const copy = readonly(original)
 
 copy.count++   // ⚠️ 警告：不能修改 readonly 值
@@ -110,7 +111,7 @@ original.count++  // ✅ 原对象仍可改</code></pre></div>
 <p>常用于传递配置给子组件，防止子组件意外修改。</p>
 <h2 id="torefs-安全解构-reactive">toRefs：安全解构 reactive</h2>
 <p>前面说过解构 <code class="inline">reactive</code> 会失去响应性。<code class="inline">toRefs</code> 就是解药——它把对象的每个属性都转成 ref：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const user = reactive({ name: '张三', age: 20 })
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const user = reactive({ name: '张三', age: 20 })
 const { name, age } = toRefs(user)   // ✅ 都是 ref 了
 
 name.value = '李四'   // 界面更新</code></pre></div>
@@ -133,6 +134,7 @@ name.value = '李四'   // 界面更新</code></pre></div>
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

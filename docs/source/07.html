@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="renderer.ts 有 2700 行，但 patch 主流程只有 5 个分支。本文带你在真实源码里定位：patch 怎么分流、元素怎么挂载、组件怎么更新、新旧 vnode 怎么对上号，附 mini 渲染器实现。">
 <title>Vue 3 源码系列（07）：渲染器 patch 全流程 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -28,7 +29,7 @@
     <aside class="toc"><div class="toc-title">目录</div><a href="#一-patch-唯一的分流器">一、patch：唯一的分流器</a><a href="#二-processelement-元素的挂载与更新">二、processElement：元素的挂载与更新</a><a href="#三-processcomponent-组件更新的特殊性">三、processComponent：组件更新的特殊性</a><a href="#四-手写-mini-渲染器">四、手写 mini 渲染器</a><a href="#五-面试考点小结">五、面试考点小结</a></aside>
     <article class="markdown"><p><code class="inline">packages/runtime-core/src/renderer.ts</code> 全文 2700 行，是 Vue 3 最大的单个文件。但它其实是一个「工厂」：<code class="inline">createRenderer</code> 返回一套闭包函数，核心只有一个入口——<strong>patch</strong>。</p>
 <h1 id="一-patch-唯一的分流器">一、patch：唯一的分流器</h1>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// renderer.ts L385（v3.5.46，节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// renderer.ts L385（v3.5.46，节选）
 const patch: PatchFn = (n1, n2, container, anchor = null, ..., optimized) =&gt; {
   if (n1 === n2) return                     // 同一个 vnode：无事发生
 
@@ -53,7 +54,7 @@ const patch: PatchFn = (n1, n2, container, anchor = null, ..., optimized) =&gt; 
 <p>读懂这个 switch，渲染器的骨架就有了：<strong>n1 为 null 走挂载，n1 存在走更新；类型不同直接换，类型相同细对比</strong>。<code class="inline">isSameVNodeType</code> 的判断只有一行 <code class="inline">n1.type === n2.type &amp;&amp; n1.key === n2.key</code>——这就是为什么列表必须加 key：key 变了 = 类型不同 = 整个重建。</p>
 <p><img src="../assets/diagrams/07-renderer-flow.png" alt="渲染器 patch 分流全流程" loading="lazy"></p>
 <h1 id="二-processelement-元素的挂载与更新">二、processElement：元素的挂载与更新</h1>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// renderer.ts L619（节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// renderer.ts L619（节选）
 const processElement = (n1, n2, ...) =&gt; {
   if (n1 === null) {
     mountElement(n2, container, ...)        // ① 挂载
@@ -63,7 +64,7 @@ const processElement = (n1, n2, ...) =&gt; {
 }</code></pre></div>
 <p><strong>mountElement</strong>（L673）四步：<code class="inline">hostCreateElement</code> 建 DOM → <code class="inline">hostPatchProp</code> 逐个设置 props → 挂子节点（文本 <code class="inline">hostSetElementText</code>，数组递归 <code class="inline">mountChildren</code>）→ <code class="inline">hostInsert</code> 插入容器。</p>
 <p><strong>patchElement</strong>（L849）里藏着上一篇讲的快通道：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// patchElement（节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// patchElement（节选）
 const patchFlag = n2.patchFlag
 // ...
 if (patchFlag &amp; PatchFlags.TEXT) {
@@ -85,7 +86,7 @@ if (patchFlag &amp; PatchFlags.TEXT) {
 </ol>
 <h1 id="四-手写-mini-渲染器">四、手写 mini 渲染器</h1>
 <p><code class="inline">demos/06-mini-renderer.mjs</code> 里的 mount/patch 是本篇的实践版（核心 40 行）：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>function mount(vnode, container) {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">function mount(vnode, container) {
   const el = (vnode.el = { tag: vnode.type, props: {}, children: [] }) // 模拟 DOM
   if (vnode.props) for (const [k, v] of Object.entries(vnode.props)) el.props[k] = v
   if (typeof vnode.children === 'string') el.children = vnode.children
@@ -122,6 +123,7 @@ function patch(n1, n2) {
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

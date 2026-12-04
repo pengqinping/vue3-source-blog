@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="KeepAlive 的 LRU 缓存怎么实现？Teleport 怎么把组件传送到任意 DOM？Suspense 如何协调异步加载？本文读 components 目录源码，附 mini KeepAlive 复现 LRU 淘汰全过程。">
 <title>Vue 3 源码系列（10）：KeepAlive LRU 缓存 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -29,11 +30,11 @@
     <article class="markdown"><p><code class="inline">packages/runtime-core/src/components/</code> 目录下有三个「内置组件」：KeepAlive、Teleport、Suspense。它们和普通组件不同——<strong>根本不渲染自己，专职编排渲染行为</strong>。本文逐个拆开。</p>
 <h1 id="一-keepalive-一个手写的-lru-缓存">一、KeepAlive：一个手写的 LRU 缓存</h1>
 <p><code class="inline">KeepAlive.ts</code> 里数据结构只有两件东西：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// components/KeepAlive.ts（v3.5.46，节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// components/KeepAlive.ts（v3.5.46，节选）
 const cache: Cache = new Map()          // key → 缓存的 vnode
 const keys: Keys = new Set()            // ★ Set 有序：天然维护「最近使用顺序」</code></pre></div>
 <p>核心流程（render 函数内）：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// KeepAlive.ts（节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// KeepAlive.ts（节选）
 const key = vnode.key == null ? comp : vnode.key
 if (cache.has(key)) {
   vnode.el = cachedVNode.el             // ★ 命中：直接复用旧 DOM，不重新创建
@@ -97,6 +98,7 @@ if (keys.size &gt; max) pruneCacheEntry(keys.values().next().value!)  // ★ LRU
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="用 v-focus、v-copy 等自定义指令封装 DOM 操作，用插件把组件和指令打包分发。这是进阶到&quot;造轮子&quot;的必经之路。">
 <title>入门 11 · 自定义指令与插件 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -33,7 +34,7 @@
 <p>比如：自动聚焦输入框、点击复制、水波纹效果、图片懒加载、拖拽——这些都是 DOM 层面的操作。</p>
 <h2 id="注册一个自定义指令">注册一个自定义指令</h2>
 <p>全局注册：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const app = createApp(App)
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const app = createApp(App)
 
 app.directive('focus', {
   mounted(el) {
@@ -41,15 +42,15 @@ app.directive('focus', {
   }
 })</code></pre></div>
 <p>使用：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;input v-focus&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;input v-focus&gt;</code></pre></div>
 <p>局部注册（组件内）：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const MyComponent = {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const MyComponent = {
   directives: { focus: focusDirective },
   template: `&lt;input v-focus&gt;`
 }</code></pre></div>
 <h2 id="指令的生命周期钩子">指令的生命周期钩子</h2>
 <p>指令对象可以定义多个钩子，对应元素的不同阶段：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('myDir', {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">app.directive('myDir', {
   created(el, binding, vnode) {
     // 元素创建后，属性还未应用
   },
@@ -75,8 +76,8 @@ app.directive('focus', {
 <p>最常用的是 <code class="inline">mounted</code>（初始化）和 <code class="inline">unmounted</code>（清理）。</p>
 <h2 id="binding-参数详解">binding 参数详解</h2>
 <p>钩子函数第二个参数 <code class="inline">binding</code> 携带指令的所有信息：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;div v-my-dir:arg.modifier="value"&gt;&lt;/div&gt;</code></pre></div>
-<div class="code-block"><div class="code-lang">js</div><pre><code>mounted(el, binding) {
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;div v-my-dir:arg.modifier="value"&gt;&lt;/div&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">mounted(el, binding) {
   binding.value      // "value" —— 表达式的值
   binding.oldValue   // 旧值（更新时才有）
   binding.arg        // "arg" —— 冒号后的参数
@@ -85,7 +86,7 @@ app.directive('focus', {
   binding.dir        // 指令定义对象
 }</code></pre></div>
 <h3 id="实战-v-color">实战：v-color</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('color', {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">app.directive('color', {
   mounted(el, binding) {
     el.style.color = binding.value
   },
@@ -93,14 +94,14 @@ app.directive('focus', {
     el.style.color = binding.value   // 值变了要更新
   }
 })</code></pre></div>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;p v-color="'red'"&gt;红字&lt;/p&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;p v-color="'red'"&gt;红字&lt;/p&gt;
 &lt;p v-color="dynamicColor"&gt;动态颜色&lt;/p&gt;</code></pre></div>
 <p><strong>mounted 和 updated 写同样的逻辑？</strong> Vue 提供了函数简写形式，会自动在 mounted 和 updated 都调用：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('color', (el, binding) =&gt; {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">app.directive('color', (el, binding) =&gt; {
   el.style.color = binding.value
 })</code></pre></div>
 <h2 id="实战-v-copy-一键复制">实战：v-copy 一键复制</h2>
-<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('copy', {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">app.directive('copy', {
   mounted(el, binding) {
     el.addEventListener('click', async () =&gt; {
       const text = binding.value || el.textContent
@@ -112,9 +113,9 @@ app.directive('focus', {
     })
   }
 })</code></pre></div>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;button v-copy="shareUrl"&gt;复制链接&lt;/button&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;button v-copy="shareUrl"&gt;复制链接&lt;/button&gt;</code></pre></div>
 <h2 id="实战-v-lazy-图片懒加载">实战：v-lazy 图片懒加载</h2>
-<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('lazy', {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">app.directive('lazy', {
   mounted(el, binding) {
     const observer = new IntersectionObserver((entries) =&gt; {
       if (entries[0].isIntersecting) {
@@ -129,10 +130,10 @@ app.directive('focus', {
     el._observer?.disconnect()
   }
 })</code></pre></div>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;img v-lazy="imageUrl" placeholder="加载中..."&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;img v-lazy="imageUrl" placeholder="加载中..."&gt;</code></pre></div>
 <p>这个例子展示了<strong>为什么要在 unmounted 里清理</strong>——IntersectionObserver 不清理会一直占用资源。</p>
 <h2 id="实战-带参数的-v-tooltip">实战：带参数的 v-tooltip</h2>
-<div class="code-block"><div class="code-lang">js</div><pre><code>app.directive('tooltip', {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">app.directive('tooltip', {
   mounted(el, binding) {
     const tip = document.createElement('div')
     tip.className = 'tooltip'
@@ -152,7 +153,7 @@ app.directive('focus', {
     el._tooltip?.remove()
   }
 })</code></pre></div>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;button v-tooltip.top="'保存文件'"&gt;保存&lt;/button&gt;</code></pre></div>
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;button v-tooltip.top="'保存文件'"&gt;保存&lt;/button&gt;</code></pre></div>
 <h2 id="指令-vs-组件">指令 vs 组件</h2>
 <p>什么时候用指令，什么时候用组件？</p>
 <div class="table-wrap"><table><thead><tr><th>场景</th><th>用什么</th></tr></thead><tbody><tr><td>需要模板和复杂结构</td><td>组件</td></tr><tr><td>单一 DOM 操作（聚焦、复制）</td><td>指令</td></tr><tr><td>需要在多个元素上复用 DOM 行为</td><td>指令</td></tr><tr><td>有独立的状态和生命周期</td><td>组件</td></tr></tbody></table></div>
@@ -166,7 +167,7 @@ app.directive('focus', {
 <li>以上任意组合。</li>
 </ul>
 <p>插件就是一个有 <code class="inline">install</code> 方法的对象：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// my-plugin.js
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// my-plugin.js
 export const MyPlugin = {
   install(app, options) {
     // 1. 注册全局组件
@@ -180,7 +181,7 @@ export const MyPlugin = {
   }
 }</code></pre></div>
 <p>使用：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>import { createApp } from 'vue'
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">import { createApp } from 'vue'
 import { MyPlugin } from './my-plugin'
 
 const app = createApp(App)
@@ -189,7 +190,7 @@ app.mount('#app')</code></pre></div>
 <p><code class="inline">app.use()</code> 会自动调用插件的 <code class="inline">install</code> 方法，并保证同一个插件<strong>只安装一次</strong>。</p>
 <h3 id="实战-一个完整的插件">实战：一个完整的插件</h3>
 <p>把前面的指令打包：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const DomUtilsPlugin = {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const DomUtilsPlugin = {
   install(app, options = {}) {
     const prefix = options.prefix || ''
 
@@ -232,6 +233,7 @@ app.use(DomUtilsPlugin, { prefix: 'v' })   // v-focus, v-copy</code></pre></div>
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

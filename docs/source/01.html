@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Vue 3 为什么放弃 defineProperty？reactive 返回的 Proxy 到底拦截了什么？本文直接看 v3.5.46 源码，讲透 get/set 两大拦截点、懒代理设计，并附 60 行可运行的 mini 实现。">
 <title>Vue 3 源码系列（01）：Proxy 响应式的地基 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -27,14 +28,14 @@
   <div class="article-layout">
     <aside class="toc"><div class="toc-title">目录</div><a href="#一-reactive-的本质-一个-proxy">一、reactive 的本质：一个 Proxy</a><a href="#二-get-拦截-读的时候发生了什么">二、get 拦截：读的时候发生了什么</a><a href="#三-set-拦截-写的时候发生了什么">三、set 拦截：写的时候发生了什么</a><a href="#四-手写一个-mini-reactive">四、手写一个 mini reactive</a><a href="#五-面试考点小结">五、面试考点小结</a></aside>
     <article class="markdown"><p>先看一段 Vue 2 时代的经典痛代码：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>this.obj.newKey = 1        // ❌ 不响应：defineProperty 无法感知新增属性
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">this.obj.newKey = 1        // ❌ 不响应：defineProperty 无法感知新增属性
 this.arr[0] = 1            // ❌ 不响应：索引赋值拦不住
 this.arr.length = 0        // ❌ 不响应：length 变更拦不住</code></pre></div>
 <p><code class="inline">Object.defineProperty</code> 的三个先天缺陷：<strong>新增属性拦不住、索引赋值拦不住、删除属性拦不住</strong>。Vue 2 只能用 <code class="inline">$set</code>、重写数组七个方法这些「补丁」绕过去。</p>
 <p>Vue 3 直接换武器：<strong>Proxy</strong>。它拦截的是整个对象的操作，上面的三个坑全部天然解决。</p>
 <h1 id="一-reactive-的本质-一个-proxy">一、reactive 的本质：一个 Proxy</h1>
 <p>源码位置：<code class="inline">packages/reactivity/src/reactive.ts</code>（v3.5.46，下同）。</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// reactive.ts L300 附近（节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// reactive.ts L300 附近（节选）
 const proxy = new Proxy(
   target,
   targetType === TargetType.COLLECTION ? collectionHandlers : baseHandlers,
@@ -49,7 +50,7 @@ return proxy</code></pre></div>
 </ol>
 <h1 id="二-get-拦截-读的时候发生了什么">二、get 拦截：读的时候发生了什么</h1>
 <p>源码位置：<code class="inline">packages/reactivity/src/baseHandlers.ts</code> 的 <code class="inline">createGetter</code>。</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// baseHandlers.ts L112 附近（节选，删繁就简）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// baseHandlers.ts L112 附近（节选，删繁就简）
 if (!isReadonly) {
   track(target, TrackOpTypes.GET, key)   // ★ 依赖收集入口
 }
@@ -75,7 +76,7 @@ return res</code></pre></div>
 <li><strong>ref 解包</strong>：<code class="inline">state.user = ref(1)</code>，读 <code class="inline">state.user</code> 直接得 <code class="inline">1</code>，不用写 <code class="inline">.value</code>。</li>
 </ul>
 <h1 id="三-set-拦截-写的时候发生了什么">三、set 拦截：写的时候发生了什么</h1>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// baseHandlers.ts createSetter（节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// baseHandlers.ts createSetter（节选）
 const result = Reflect.set(target, key, value, receiver)
 
 if (target === toRaw(receiver)) {
@@ -89,7 +90,7 @@ return result</code></pre></div>
 <p>注意 <code class="inline">hasChanged(value, oldValue)</code>：<strong>给 count 连续赋两次同样的值，第二次不会触发任何更新</strong>。你写组件时的「无谓更新」，很多在这一步就被挡掉了。</p>
 <h1 id="四-手写一个-mini-reactive">四、手写一个 mini reactive</h1>
 <p>60 行，把上面两个拦截点复现（完整代码 <code class="inline">demos/01-mini-reactive.mjs</code>）：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const targetMap = new WeakMap()   // target -&gt; key -&gt; 依赖该 key 的 effect
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const targetMap = new WeakMap()   // target -&gt; key -&gt; 依赖该 key 的 effect
 let activeSub = undefined         // 当前正在运行的 effect
 
 function track(target, key) {
@@ -150,6 +151,7 @@ function reactive(obj) {
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

@@ -69,7 +69,16 @@ export function renderMarkdown(md, opts = {}) {
       while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
       i++; // 跳过结束 ```
       const label = lang && lang !== "text" ? `<div class="code-lang">${esc(lang)}</div>` : "";
-      out.push(`<div class="code-block">${label}<pre><code>${esc(buf.join("\n"))}</code></pre></div>`);
+      // highlight.js 用的语言名（md 里常写简写，需映射）
+      const langAlias = {
+        js: "javascript", ts: "typescript", jsx: "javascript", tsx: "typescript",
+        sh: "bash", shell: "bash", zsh: "bash", console: "bash",
+        html: "xml", htm: "xml", vue: "xml", svg: "xml",
+        yml: "yaml", md: "markdown", text: "",
+      };
+      const hlLang = lang in langAlias ? langAlias[lang] : lang;
+      const cls = hlLang ? ` class="language-${esc(hlLang)}"` : "";
+      out.push(`<div class="code-block">${label}<pre><code${cls}>${esc(buf.join("\n"))}</code></pre></div>`);
       continue;
     }
 

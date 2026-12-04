@@ -129,6 +129,28 @@ a:hover { text-decoration: underline; }
 .code-lang { position: absolute; top: 0; right: 0; padding: 4px 12px; background: rgba(255,255,255,.05); color: var(--text-dim); font-size: 11px; font-family: ui-monospace, monospace; border-bottom-left-radius: 8px; }
 .code-block pre { margin: 0; padding: 20px; overflow-x: auto; font-size: 13.5px; line-height: 1.65; }
 .code-block code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #c9d1d9; }
+/* 语法高亮配色（GitHub Dark 风格，配合本地 highlight.js） */
+.code-block code.hljs { background: transparent; padding: 0; display: block; color: #c9d1d9; }
+.hljs-comment, .hljs-quote { color: #8b949e; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag, .hljs-formula { color: #ff7b72; }
+.hljs-section, .hljs-name, .hljs-selector-id, .hljs-selector-class, .hljs-regexp { color: #79c0ff; }
+.hljs-string, .hljs-meta .hljs-string, .hljs-char.escape_ { color: #a5d6ff; }
+.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-type,
+.hljs-selector-attr, .hljs-selector-pseudo, .hljs-number, .hljs-symbol { color: #ffa657; }
+.hljs-title, .hljs-title.function_, .hljs-title.class_, .hljs-title.inline_ { color: #d2a8ff; }
+.hljs-built_in, .hljs-bullet, .hljs-variable.language_ { color: #ffa657; }
+.hljs-meta, .hljs-meta .hljs-keyword { color: #8b949e; }
+.hljs-tag { color: #7ee787; }
+.hljs-tag .hljs-name { color: #7ee787; }
+.hljs-tag .hljs-attr { color: #79c0ff; }
+.hljs-tag .hljs-string { color: #a5d6ff; }
+.hljs-subst { color: #c9d1d9; }
+.hljs-params { color: #c9d1d9; }
+.hljs-property { color: #79c0ff; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+.hljs-addition { color: #aff5b4; background: rgba(46,160,67,.15); }
+.hljs-deletion { color: #ffdcd7; background: rgba(248,81,73,.15); }
 blockquote { margin: 20px 0; padding: 12px 20px; border-left: 3px solid var(--green); background: rgba(66,184,131,.07); border-radius: 0 8px 8px 0; color: var(--text); }
 .table-wrap { overflow-x: auto; margin: 22px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }

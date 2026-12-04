@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="你每天都在用 Vue，但说不清它怎么工作。这个系列带你读 Vue 3 真实源码：响应式、编译器、运行时，每篇配图示和可运行的 mini 实现。先看地图，再走每条路。">
 <title>Vue 3 源码系列（00）：一张地图看懂全貌 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -42,12 +43,12 @@
 <blockquote><strong>编译器</strong>把模板变成带优化标记的 render 函数；<strong>运行时</strong>把 render 函数产出的 vnode 渲染成真实 DOM；<strong>响应式</strong>在数据变化时，精准找出受影响的 render 函数重新执行。</blockquote>
 <h1 id="二-一个-counter-的一生">二、一个 counter 的一生</h1>
 <p>用最小的例子，把三大模块串起来。模板：</p>
-<div class="code-block"><div class="code-lang">html</div><pre><code>&lt;div&gt;
+<div class="code-block"><div class="code-lang">html</div><pre><code class="language-xml">&lt;div&gt;
   &lt;p&gt;你点了 {{ count }} 次&lt;/p&gt;
   &lt;button @click="count++"&gt;+1&lt;/button&gt;
 &lt;/div&gt;</code></pre></div>
 <p><strong>第 1 幕 · 编译时</strong>：<code class="inline">@vue/compiler-core</code> 把这段模板解析成 AST，transform 阶段打上优化标记（比如「只有 count 是动态的」，patchFlag = TEXT），最终 codegen 生成一个普通 JS 函数：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// 编译产物（示意）
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// 编译产物（示意）
 function render(ctx) {
   return h('div', [
     h('p', '你点了 ' + ctx.count + ' 次', 1 /* patchFlag: TEXT */),
@@ -73,7 +74,7 @@ function render(ctx) {
 <p>每篇的 mini demo 都放在同一套目录里，可以直接 <code class="inline">node demos/xx.mjs</code> 运行，不需要装任何依赖。</p>
 <h1 id="四-本篇的-开胃菜">四、本篇的「开胃菜」</h1>
 <p>先不解释，直接跑一段 60 行的手写响应式（完整代码见 <code class="inline">demos/01-mini-reactive.mjs</code>）：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const state = reactive({ count: 0 })
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const state = reactive({ count: 0 })
 effect(() =&gt; {
   console.log(`count = ${state.count}`)
 })
@@ -89,6 +90,7 @@ state.count = 1   // effect 自动重跑：count = 1</code></pre></div>
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

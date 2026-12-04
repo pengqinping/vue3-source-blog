@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Vue 3 的列表 diff 为什么用最长递增子序列（LIS）？本文逐段读 patchKeyedChildren 五步走源码，手推 LIS 的耐心排序实现，mini 演示三次对比：Vue 3 只移动 1 个节点。">
 <title>Vue 3 源码系列（08）：diff 算法与最长递增子序列 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -34,7 +35,7 @@
 3. 中间未知序列         处理乱序区
 4. 建映射               key → 新下标
 5. move &amp; mount        LIS 判断哪些节点不动，其余移动/挂载</code></pre></div>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// renderer.ts patchKeyedChildren（v3.5.46，节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// renderer.ts patchKeyedChildren（v3.5.46，节选）
 let i = 0
 let e1 = c1.length - 1   // prev ending index
 let e2 = l2 - 1          // next ending index
@@ -55,7 +56,7 @@ while (i &lt;= e1 &amp;&amp; i &lt;= e2) {
 <li><strong>新区耗尽（i &gt; e2）</strong>：旧区剩余全要卸载 → 全部 unmount。</li>
 </ul>
 <p>然后进入核心两步：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// ③ 新乱序区的 key → index 映射
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// ③ 新乱序区的 key → index 映射
 const keyToNewIndexMap = new Map()
 for (i = s2; i &lt;= e2; i++) {
   keyToNewIndexMap.set(c2[i].key, i)
@@ -70,7 +71,7 @@ const newIndexToOldIndexMap = new Array(toBePatched).fill(0)
 <p><code class="inline">newIndexToOldIndexMap</code> 的含义：新列表里每个节点对应旧列表的位置。<strong>如果一段下标是递增的，说明这些节点在新列表里的相对顺序没变——它们可以原地不动！</strong></p>
 <p>比如旧 <code class="inline">[a,b,c,d]</code> → 新 <code class="inline">[a,d,b,c]</code>（忽略同步掉的前缀 a），乱序区映射是 <code class="inline">[4,2,3]</code>。最长递增子序列是 <code class="inline">[2,3]</code>（对应 b、c）——<strong>只有 d 需要移动</strong>。</p>
 <p>求 LIS 用的是耐心排序（patience sorting），源码 <code class="inline">renderer.ts</code> 的 <code class="inline">getSequence</code>：</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// getSequence（v3.5.46 核心逻辑）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// getSequence（v3.5.46 核心逻辑）
 const result = [0]           // result[i]：长度为 i+1 的递增子序列的「最小结尾下标」
 let resultFinalIndex = 0
 for (let i = 0; i &lt; arr.length; i++) {
@@ -127,6 +128,7 @@ for (let i = 0; i &lt; arr.length; i++) {
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

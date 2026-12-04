@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="computed 会缓存、watch 会追踪变化、watchEffect 自动收集依赖。搞清三者的时机差异，写出高效又正确的响应式逻辑。">
 <title>入门 04 · 计算属性与侦听器 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -28,7 +29,7 @@
     <aside class="toc"><div class="toc-title">目录</div><a href="#computed-会缓存的派生值">computed：会缓存的派生值</a><a href="#computed-vs-方法">computed vs 方法</a><a href="#computed-应该是-纯-的">computed 应该是&quot;纯&quot;的</a><a href="#watch-观察数据变化做副作用">watch：观察数据变化做副作用</a><a href="#watcheffect-自动收集依赖">watchEffect：自动收集依赖</a><a href="#回调时机-flush">回调时机：flush</a><a href="#完整实战-购物车">完整实战：购物车</a><a href="#小结">小结</a></aside>
     <article class="markdown"><h2 id="computed-会缓存的派生值">computed：会缓存的派生值</h2>
 <p>有些数据不是原始数据，而是<strong>从别的数据算出来的</strong>：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const items = ref([
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const items = ref([
   { name: '苹果', price: 5, qty: 2 },
   { name: '香蕉', price: 3, qty: 4 }
 ])
@@ -36,7 +37,7 @@
 // ❌ 每次都重算，即使 items 没变
 const total = items.value.reduce((s, i) =&gt; s + i.price * i.qty, 0)</code></pre></div>
 <p>如果只是显示一次还好，但如果模板里用了、别的地方也用了，这个 reduce 会反复执行。<code class="inline">computed</code> 解决的就是这个：<strong>缓存结果，依赖不变就不重算</strong>。</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const total = computed(() =&gt;
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const total = computed(() =&gt;
   items.value.reduce((s, i) =&gt; s + i.price * i.qty, 0)
 )</code></pre></div>
 <ul>
@@ -52,12 +53,12 @@ const total = items.value.reduce((s, i) =&gt; s + i.price * i.qty, 0)</code></pr
 </ol>
 <h2 id="computed-vs-方法">computed vs 方法</h2>
 <p>上面的例子也可以写成方法：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const getTotal = () =&gt; items.value.reduce((s, i) =&gt; s + i.price * i.qty, 0)</code></pre></div>
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const getTotal = () =&gt; items.value.reduce((s, i) =&gt; s + i.price * i.qty, 0)</code></pre></div>
 <p>模板里 <code class="inline">{{ getTotal() }}</code>。区别在哪？</p>
 <div class="table-wrap"><table><thead><tr><th></th><th>computed</th><th>方法</th></tr></thead><tbody><tr><td>缓存</td><td>✅ 有</td><td>❌ 每次调用都重算</td></tr><tr><td>何时执行</td><td>依赖变化时 + 读取时</td><td>每次调用</td></tr><tr><td>适用</td><td>派生数据、开销大的计算</td><td>事件处理、一次性动作</td></tr></tbody></table></div>
 <p><strong>经验法则</strong>：只要结果是"从响应式数据算出来的值"，就用 computed。</p>
 <h2 id="computed-应该是-纯-的">computed 应该是"纯"的</h2>
-<div class="code-block"><div class="code-lang">js</div><pre><code>// ❌ 错误：computed 里做副作用
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">// ❌ 错误：computed 里做副作用
 const total = computed(() =&gt; {
   items.value.push(...)      // 别改数据！
   console.log('计算了')       // 调试可以，但别做正经副作用
@@ -66,7 +67,7 @@ const total = computed(() =&gt; {
 <p>computed 的职责只有一个：<strong>根据依赖产出一个值</strong>。它应该是纯函数——不修改数据、不发请求、不操作 DOM。副作用交给 watch。</p>
 <h2 id="watch-观察数据变化做副作用">watch：观察数据变化做副作用</h2>
 <p>当你需要在数据变化时"做点什么"（发请求、写 localStorage、打印日志），用 <code class="inline">watch</code>：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const count = ref(0)
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const count = ref(0)
 
 watch(count, (newVal, oldVal) =&gt; {
   console.log(`从 ${oldVal} 变成 ${newVal}`)
@@ -79,7 +80,7 @@ watch(count, (newVal, oldVal) =&gt; {
 </ul>
 <h3 id="监听-reactive-的某个属性">监听 reactive 的某个属性</h3>
 <p>不能直接监听属性，要用 getter 函数：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const user = reactive({ name: '张三', age: 20 })
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const user = reactive({ name: '张三', age: 20 })
 
 // ❌ 无效
 watch(user.age, (n) =&gt; {})
@@ -89,23 +90,23 @@ watch(() =&gt; user.age, (n, o) =&gt; {
   console.log('年龄变了', o, '→', n)
 })</code></pre></div>
 <h3 id="监听多个源">监听多个源</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>watch([firstName, lastName], ([newFirst, newLast], [oldFirst, oldLast]) =&gt; {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">watch([firstName, lastName], ([newFirst, newLast], [oldFirst, oldLast]) =&gt; {
   console.log('名字改了')
 })</code></pre></div>
 <h3 id="深度监听">深度监听</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const user = reactive({ address: { city: '北京' } })
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const user = reactive({ address: { city: '北京' } })
 
 watch(() =&gt; user.address, (v) =&gt; {
   console.log('地址变了')
 }, { deep: true })   // 深度监听嵌套属性</code></pre></div>
 <p><code class="inline">deep: true</code> 会递归追踪所有嵌套属性，开销较大，能用 getter 精确监听就别用 deep。</p>
 <h3 id="立即执行">立即执行</h3>
-<div class="code-block"><div class="code-lang">js</div><pre><code>watch(count, (v) =&gt; {
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">watch(count, (v) =&gt; {
   console.log('当前值', v)
 }, { immediate: true })   // 创建时立即执行一次</code></pre></div>
 <h2 id="watcheffect-自动收集依赖">watchEffect：自动收集依赖</h2>
 <p><code class="inline">watchEffect</code> 不需要你指定监听谁——它会<strong>自动追踪回调里读到的所有响应式数据</strong>：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const count = ref(0)
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const count = ref(0)
 const user = reactive({ name: '张三' })
 
 watchEffect(() =&gt; {
@@ -118,7 +119,7 @@ watchEffect(() =&gt; {
 <p><strong>经验法则</strong>：需要旧值或精确控制时用 <code class="inline">watch</code>；只是"数据变了就重新跑一段逻辑"用 <code class="inline">watchEffect</code>。</p>
 <h2 id="回调时机-flush">回调时机：flush</h2>
 <p>默认情况下，watch 的回调在<strong>组件更新之前</strong>执行。想改成之后：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>watch(count, (v) =&gt; { ... }, { flush: 'post' })</code></pre></div>
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">watch(count, (v) =&gt; { ... }, { flush: 'post' })</code></pre></div>
 <ul>
 <li><code class="inline">pre</code>（默认）：组件更新前；</li>
 <li><code class="inline">post</code>：组件更新后（能拿到更新后的 DOM）；</li>
@@ -126,7 +127,7 @@ watchEffect(() =&gt; {
 </ul>
 <h2 id="完整实战-购物车">完整实战：购物车</h2>
 <p>把三者合起来看一个购物车：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>const items = ref([
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">const items = ref([
   { name: '苹果', price: 5, qty: 2 },
   { name: '香蕉', price: 3, qty: 4 }
 ])
@@ -167,6 +168,7 @@ watchEffect(() =&gt; {
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>

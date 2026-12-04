@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="为什么 ref 必须带 .value？computed 到底什么时候重算？本文读 v3.5.46 真实源码：RefImpl 的 get/set 拦截、ComputedRefImpl 的 DIRTY 标记机制，附可运行 mini 实现。">
 <title>Vue 3 源码系列（03）：ref/computed 缓存真相 · Vue 3 源码手记 · 从入门到源码</title>
+<link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
 <link rel="stylesheet" href="../assets/style.css">
 
 </head>
@@ -28,10 +29,10 @@
     <aside class="toc"><div class="toc-title">目录</div><a href="#一-为什么-ref-必须有-value">一、为什么 ref 必须有 .value</a><a href="#二-computed-不是缓存了-getter-而是-标记脏">二、computed：不是缓存了 getter，而是「标记脏」</a><a href="#三-手写-mini-ref-computed">三、手写 mini ref + computed</a><a href="#四-面试考点小结">四、面试考点小结</a></aside>
     <article class="markdown"><h1 id="一-为什么-ref-必须有-value">一、为什么 ref 必须有 .value</h1>
 <p>上一篇我们讲清了：响应式的本质是「读写时有人拦得住」。Proxy 能拦对象的属性读写，可<strong>原始值（number、string、boolean）根本没有属性可拦</strong>：</p>
-<div class="code-block"><div class="code-lang">js</div><pre><code>let count = 0
+<div class="code-block"><div class="code-lang">js</div><pre><code class="language-javascript">let count = 0
 count = 1   // 谁也拦不住，这是纯粹的内存赋值</code></pre></div>
 <p>唯一的办法是把原始值<strong>包成对象</strong>，给这个对象一个 <code class="inline">value</code> 属性——读写 <code class="inline">.value</code> 就是读写对象属性，天然存在拦截点。这就是 <code class="inline">RefImpl</code> 的全部动机。</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// reactivity/src/ref.ts（v3.5.46，节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// reactivity/src/ref.ts（v3.5.46，节选）
 class RefImpl&lt;T = any&gt; {
   _value: T
   private _rawValue: T
@@ -64,7 +65,7 @@ class RefImpl&lt;T = any&gt; {
 </ol>
 <h1 id="二-computed-不是缓存了-getter-而是-标记脏">二、computed：不是缓存了 getter，而是「标记脏」</h1>
 <p>很多人把 computed 理解成「计算完存起来」，源码里的机制更精妙：<strong>依赖变化时只打一个脏标记（DIRTY），有人来读才真正重算</strong>。</p>
-<div class="code-block"><div class="code-lang">ts</div><pre><code>// reactivity/src/computed.ts（v3.5.46，节选）
+<div class="code-block"><div class="code-lang">ts</div><pre><code class="language-typescript">// reactivity/src/computed.ts（v3.5.46，节选）
 export class ComputedRefImpl&lt;T = any&gt; implements Subscriber {
   flags: EffectFlags = EffectFlags.DIRTY
 
@@ -121,6 +122,7 @@ export class ComputedRefImpl&lt;T = any&gt; implements Subscriber {
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>
   <p><a href="https://github.com/pengqinping/vue3-source-blog" target="_blank" rel="noopener">GitHub 仓库</a> · 从入门到源码，一条完整学习路径</p>
 </footer>
+<script src="../assets/highlight.min.js"></script>
 <script src="../assets/app.js"></script>
 </body>
 </html>
