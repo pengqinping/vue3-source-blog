@@ -1,5 +1,13 @@
 ---
-title: 入门 11 · 自定义指令与插件
+title: "入门 11 · 自定义指令与插件"
+cardTitle: "自定义指令与插件"
+slug: "11-custom-directive-plugin"
+order: 11
+num: "11"
+level: "高级"
+summary: "封装 v-focus、v-copy 等自定义指令，用插件组织你的库"
+demo: "demos/11-directive.html"
+demoTitle: "自定义指令实操"
 digest: 用 v-focus、v-copy 等自定义指令封装 DOM 操作，用插件把组件和指令打包分发。这是进阶到"造轮子"的必经之路。
 ---
 

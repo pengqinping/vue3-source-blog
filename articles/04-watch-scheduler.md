@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（04）：watch 与调度器
+title: "Vue 3 源码系列（04）：watch 与调度器"
+cardTitle: "watch 与调度器"
+slug: "04"
+order: 4
+num: "04"
+demo: "04-mini-watch.mjs"
 cover: ../covers/04.png
 author: 前端源码笔记
 digest: watch 的 flush 选项在源码里走了三条不同路径；nextTick 就是「排队到微任务刷新后面」。本文读 scheduler.ts 的 queueJob 与 flushJobs，附 mini 实现：同 tick 改三次只回调一次。

@@ -1,5 +1,13 @@
 ---
-title: 入门 07 · 插槽与内容分发
+title: "入门 07 · 插槽与内容分发"
+cardTitle: "插槽与内容分发"
+slug: "07-slots"
+order: 7
+num: "07"
+level: "进阶"
+summary: "默认插槽、具名插槽、作用域插槽，让组件真正灵活"
+demo: "demos/07-slots.html"
+demoTitle: "作用域插槽表格"
 digest: 默认插槽、具名插槽、作用域插槽——插槽让组件从"固定模板"变成"可定制容器"，是高级组件库的基石。
 ---
 

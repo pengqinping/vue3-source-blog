@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（09）：setup 与生命周期的真相
+title: "Vue 3 源码系列（09）：setup 与生命周期的真相"
+cardTitle: "setup 与生命周期真相"
+slug: "09"
+order: 9
+num: "09"
+demo: "08-mini-lifecycle.mjs"
 cover: ../covers/09.png
 author: 前端源码笔记
 digest: setup 比 created 还早？onMounted 到底做了什么？父子组件 mounted 谁先谁后？本文读 component.ts 与 apiLifecycle.ts 真实源码，附 mini 组件系统运行实录还原生命周期顺序。

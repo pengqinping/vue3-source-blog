@@ -1,5 +1,13 @@
 ---
-title: 入门 10 · 渲染函数与 h()
+title: "入门 10 · 渲染函数与 h()"
+cardTitle: "渲染函数与 h()"
+slug: "10-render-function"
+order: 10
+num: "10"
+level: "高级"
+summary: "当模板不够用时，用 h() 手写 render，理解虚拟 DOM 的本质"
+demo: "demos/10-render.html"
+demoTitle: "h() 构建动态标题"
 digest: 模板不总是够用。用 h() 手写 render 函数，理解虚拟 DOM 的本质，掌握模板无法表达的动态场景。
 ---
 

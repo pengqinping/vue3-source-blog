@@ -1,5 +1,13 @@
 ---
-title: 入门 05 · 组件、Props 与事件
+title: "入门 05 · 组件、Props 与事件"
+cardTitle: "组件、Props 与事件"
+slug: "05-components"
+order: 5
+num: "05"
+level: "基础"
+summary: "组件化思想、props 向下传、emits 向上报，搭建可复用 UI"
+demo: "demos/05-components.html"
+demoTitle: "父子组件通信演示"
 digest: 组件是 Vue 的积木。搞懂 props 向下传、emits 向上报的通信模型，你就能把界面拆成可复用的零件。
 ---
 

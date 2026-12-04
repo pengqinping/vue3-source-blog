@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（03）：ref/computed 缓存真相
+title: "Vue 3 源码系列（03）：ref/computed 缓存真相"
+cardTitle: "ref/computed 缓存真相"
+slug: "03"
+order: 3
+num: "03"
+demo: "03-mini-ref-computed.mjs"
 cover: ../covers/03.png
 author: 前端源码笔记
 digest: 为什么 ref 必须带 .value？computed 到底什么时候重算？本文读 v3.5.46 真实源码：RefImpl 的 get/set 拦截、ComputedRefImpl 的 DIRTY 标记机制，附可运行 mini 实现。

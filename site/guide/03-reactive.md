@@ -1,5 +1,13 @@
 ---
-title: 入门 03 · 响应式：ref 与 reactive
+title: "入门 03 · 响应式：ref 与 reactive"
+cardTitle: "响应式：ref 与 reactive"
+slug: "03-reactive"
+order: 3
+num: "03"
+level: "基础"
+summary: "为什么 ref 要 .value？reactive 又是什么？用最直观的方式理解响应式"
+demo: "demos/03-reactive.html"
+demoTitle: "响应式数据实时观察器"
 digest: 响应式是 Vue 的心脏。用最直观的方式讲清 ref 与 reactive 的区别、各自的使用场景，以及 .value 背后的原因。
 ---
 

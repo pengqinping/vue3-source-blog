@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（07）：渲染器 patch 全流程
+title: "Vue 3 源码系列（07）：渲染器 patch 全流程"
+cardTitle: "渲染器 patch 全流程"
+slug: "07"
+order: 7
+num: "07"
+demo: "06-mini-renderer.mjs"
 cover: ../covers/07.png
 author: 前端源码笔记
 digest: renderer.ts 有 2700 行，但 patch 主流程只有 5 个分支。本文带你在真实源码里定位：patch 怎么分流、元素怎么挂载、组件怎么更新、新旧 vnode 怎么对上号，附 mini 渲染器实现。

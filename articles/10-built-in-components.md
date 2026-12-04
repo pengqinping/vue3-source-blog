@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（10）：KeepAlive LRU 缓存
+title: "Vue 3 源码系列（10）：KeepAlive LRU 缓存"
+cardTitle: "KeepAlive LRU 缓存"
+slug: "10"
+order: 10
+num: "10"
+demo: "09-mini-keepalive.mjs"
 cover: ../covers/10.png
 author: 前端源码笔记
 digest: KeepAlive 的 LRU 缓存怎么实现？Teleport 怎么把组件传送到任意 DOM？Suspense 如何协调异步加载？本文读 components 目录源码，附 mini KeepAlive 复现 LRU 淘汰全过程。

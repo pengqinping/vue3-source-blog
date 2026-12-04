@@ -1,5 +1,13 @@
 ---
-title: 入门 01 · 第一个 Vue 应用
+title: "入门 01 · 第一个 Vue 应用"
+cardTitle: "第一个 Vue 应用"
+slug: "01-vue-first-app"
+order: 1
+num: "01"
+level: "基础"
+summary: "从 0 搭起第一个 Vue 3 应用，理解 createApp、模板与响应式的心智模型"
+demo: "demos/01-first-app.html"
+demoTitle: "计数器 + 插值实时预览"
 digest: 从一行 HTML 开始，理解 Vue 3 最核心的三个动作：创建应用、声明数据、描述界面。建立"数据驱动视图"的心智模型。
 ---
 

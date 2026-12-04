@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（01）：Proxy 响应式的地基
+title: "Vue 3 源码系列（01）：Proxy 响应式的地基"
+cardTitle: "Proxy 响应式的地基"
+slug: "01"
+order: 1
+num: "01"
+demo: "01-mini-reactive.mjs"
 cover: ../covers/01.png
 author: 前端源码笔记
 digest: Vue 3 为什么放弃 defineProperty？reactive 返回的 Proxy 到底拦截了什么？本文直接看 v3.5.46 源码，讲透 get/set 两大拦截点、懒代理设计，并附 60 行可运行的 mini 实现。

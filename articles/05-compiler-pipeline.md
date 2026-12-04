@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（05）：编译器三步走，模板变函数
+title: "Vue 3 源码系列（05）：编译器三步走，模板变函数"
+cardTitle: "编译器三步走"
+slug: "05"
+order: 5
+num: "05"
+demo: "05-mini-compiler.mjs"
 cover: ../covers/05.png
 author: 前端源码笔记
 digest: 模板字符串如何变成可执行的 render 函数？本文走完 parse→transform→codegen 全链路：AST 长什么样、transform 做了什么、编译产物长什么样，附 100 行 mini 编译器跑通演示。

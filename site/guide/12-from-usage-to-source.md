@@ -1,5 +1,13 @@
 ---
-title: 入门 12 · 从使用走向源码
+title: "入门 12 · 从使用走向源码"
+cardTitle: "从使用走向源码"
+slug: "12-from-usage-to-source"
+order: 12
+num: "12"
+level: "高级"
+summary: "把前 11 篇的疑问串成一张地图，衔接「源码手记」12 篇系列"
+demo: "demos/12-bridge.html"
+demoTitle: "响应式 → 渲染全流程串联"
 digest: 把前 11 篇的疑问串成一张地图，自然过渡到「源码手记」12 篇系列。学完这篇，你就具备了读 Vue 源码的全部前置知识。
 ---
 

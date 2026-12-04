@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（06）：patchFlag 与 Block
+title: "Vue 3 源码系列（06）：patchFlag 与 Block"
+cardTitle: "patchFlag 与 Block"
+slug: "06"
+order: 6
+num: "06"
+demo: "06-mini-renderer.mjs"
 cover: ../covers/06.png
 author: 前端源码笔记
 digest: Vue 3 比Vue 2 快在哪？答案是编译器埋下的三件武器：patchFlag 位标记、Block 动态节点数组、事件缓存。本文读源码拆解三者原理，mini 演示快通道如何跳过全量 diff。

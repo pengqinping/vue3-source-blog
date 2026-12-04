@@ -1,5 +1,13 @@
 ---
-title: 入门 06 · 组合式 API 深入
+title: "入门 06 · 组合式 API 深入"
+cardTitle: "组合式 API 深入"
+slug: "06-composition-api"
+order: 6
+num: "06"
+level: "进阶"
+summary: "setup、生命周期、provide/inject，以及逻辑复用的 composable 写法"
+demo: "demos/06-composition.html"
+demoTitle: "组合式 API 生命周期实验室"
 digest: setup、生命周期钩子、provide/inject，以及把逻辑抽成 composable 实现复用。这是写中大型 Vue 应用的核心能力。
 ---
 

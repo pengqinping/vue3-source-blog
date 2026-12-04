@@ -1,5 +1,13 @@
 ---
-title: 入门 08 · v-model 进阶与表单
+title: "入门 08 · v-model 进阶与表单"
+cardTitle: "v-model 进阶与表单"
+slug: "08-vmodel-deep"
+order: 8
+num: "08"
+level: "进阶"
+summary: "组件上的 v-model、多个 v-model、修饰符，表单不再混乱"
+demo: "demos/08-vmodel.html"
+demoTitle: "自定义 v-model 组件"
 digest: 组件上的 v-model、多个 v-model、自定义修饰符——彻底搞懂这个语法糖的展开形式，表单处理不再混乱。
 ---
 

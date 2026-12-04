@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（08）：diff 算法与最长递增子序列
+title: "Vue 3 源码系列（08）：diff 算法与最长递增子序列"
+cardTitle: "diff 算法与 LIS"
+slug: "08"
+order: 8
+num: "08"
+demo: "07-mini-diff.mjs"
 cover: ../covers/08.png
 author: 前端源码笔记
 digest: Vue 3 的列表 diff 为什么用最长递增子序列（LIS）？本文逐段读 patchKeyedChildren 五步走源码，手推 LIS 的耐心排序实现，mini 演示三次对比：Vue 3 只移动 1 个节点。

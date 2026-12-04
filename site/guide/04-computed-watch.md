@@ -1,5 +1,13 @@
 ---
-title: 入门 04 · 计算属性与侦听器
+title: "入门 04 · 计算属性与侦听器"
+cardTitle: "计算属性与侦听器"
+slug: "04-computed-watch"
+order: 4
+num: "04"
+level: "基础"
+summary: "computed 缓存与惰性求值、watch 与 watchEffect 的时机差异"
+demo: "demos/04-computed-watch.html"
+demoTitle: "购物车：computed 与 watch 实战"
 digest: computed 会缓存、watch 会追踪变化、watchEffect 自动收集依赖。搞清三者的时机差异，写出高效又正确的响应式逻辑。
 ---
 

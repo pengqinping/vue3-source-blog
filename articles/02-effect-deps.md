@@ -1,5 +1,10 @@
 ---
-title: Vue 3 源码系列（02）：effect 与依赖收集的心脏
+title: "Vue 3 源码系列（02）：effect 与依赖收集的心脏"
+cardTitle: "effect 与依赖收集的心脏"
+slug: "02"
+order: 2
+num: "02"
+demo: "02-mini-effect.mjs"
 cover: ../covers/02.png
 author: 前端源码笔记
 digest: 组件渲染、watch、computed 背后都是同一个东西：effect。本文用真实源码讲透 activeSub、ReactiveEffect.run，以及 Vue 3.5 刚重构的 Dep/Link 双向链表，附分支切换死依赖演示。

@@ -1,5 +1,13 @@
 ---
-title: 入门 09 · Teleport 与过渡动画
+title: "入门 09 · Teleport 与过渡动画"
+cardTitle: "Teleport 与过渡动画"
+slug: "09-teleport-transition"
+order: 9
+num: "09"
+level: "进阶"
+summary: "把 DOM 传送到任意位置，用 Transition 做优雅的进入/离开动画"
+demo: "demos/09-teleport.html"
+demoTitle: "模态框 + 过渡动画"
 digest: Teleport 把 DOM 传送到任意位置，Transition 让元素进出有动画。这两个"空间与时间"的工具，让界面体验更专业。
 ---
 

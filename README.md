@@ -12,17 +12,22 @@
 站点结构：
 
 ```
-site/               站点源码（改这里）
-├── build.mjs       零依赖构建脚本：markdown → 静态 HTML
-├── config.mjs      文章元数据与导航配置
-├── lib/markdown.mjs  轻量 Markdown 渲染器
+blog.config.mjs     站点配置：标题、系列、输出目录、资源映射
+blog/               零依赖构建器（通用，可复用于其他项目）
+├── build.mjs       markdown → 静态 HTML
+└── lib/markdown.mjs  轻量 Markdown 渲染器
+site/               内容与资源
 ├── guide/*.md      入门到高级 12 篇教程
-├── demos/*.html    12 个交互 Demo（Vue 3 CDN）
-└── assets/         站点样式与脚本
+├── assets/         站点样式、脚本、代码高亮库
+└── demos/*.html    12 个交互 Demo（Vue 3 CDN）
+articles/*.md       源码手记 12 篇
+diagrams/ covers/   图示与封面（构建时复制进产物）
 docs/               构建产物（GitHub Pages 直接托管此目录）
 ```
 
-本地重新构建：`node site/build.mjs`，产物写入 `docs/`。本地预览：`cd docs && python3 -m http.server 8000`。
+文章元数据（标题、排序、徽章、摘要、demo 路径）全部写在各自 md 的 frontmatter 里，**新增文章只需新建 md，不用改配置**。
+
+本地重新构建：`node blog/build.mjs`，产物写入 `docs/`。构建后建议跑一次链接校验：`node blog/build.mjs && node ~/.workbuddy/skills/static-blog-builder/scripts/check.mjs docs`。本地预览：`cd docs && python3 -m http.server 8000`。
 
 ## 一、源码系列总览
 

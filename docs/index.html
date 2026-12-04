@@ -3,19 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="从零基础到手写源码，一条完整的 Vue 3 学习路径">
+<meta name="description" content="Vue 3 从入门到源码的 24 篇系列：12 篇入门教程配交互 Demo，12 篇源码解析配 mini 实现。">
 <title>首页 · Vue 3 源码手记 · 从入门到源码</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="stylesheet" href="assets/style.css">
-
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="index.html"><span class="logo">V3</span><span>Vue 3 源码手记 · 从入门到源码</span></a>
   <nav>
     <a href="index.html">首页</a>
-    <a href="guide/index.html">入门教程</a>
-    <a href="source/index.html">源码手记</a>
+    <a href="guide/index.html">入门教程</a><a href="source/index.html">源码手记</a>
   </nav>
 </header>
 <main class="home">
@@ -23,133 +21,166 @@
     <div class="hero-inner">
       <h1>Vue 3 源码手记 · 从入门到源码</h1>
       <p class="hero-sub">从零基础到手写源码，一条完整的 Vue 3 学习路径</p>
-      <div class="hero-actions">
-        <a class="btn primary" href="guide/index.html">从零开始学 Vue →</a>
-        <a class="btn ghost" href="source/index.html">直接读源码系列</a>
-      </div>
-      <div class="hero-stats">
-        <span><strong>12</strong> 篇入门教程</span>
-        <span><strong>12</strong> 个交互 Demo</span>
-        <span><strong>12</strong> 篇源码解析</span>
-      </div>
+      <div class="hero-actions"><a class="btn primary" href="guide/index.html">从零开始学 Vue →</a><a class="btn ghost" href="source/index.html">直接读源码系列</a></div>
+      <div class="hero-stats"><span><strong>12</strong> 篇入门教程</span><span><strong>12</strong> 个交互 Demo</span><span><strong>12</strong> 篇源码解析</span></div>
     </div>
   </section>
   <section class="section">
-    <div class="section-head"><h2>入门到高级 · 12 篇</h2><p>每篇配一个浏览器内可交互的 Demo，边学边练</p></div>
-    <div class="cards"><a class="card" href="guide/01-vue-first-app.html">
+  <div class="section-head">
+    <h2>入门到高级 · 12 篇</h2>
+    <p>每篇配一个浏览器内可交互的 Demo，边学边练</p>
+  </div>
+  <div class="cards"><a class="card" href="guide/01-vue-first-app.html">
     <div class="card-top"><span class="badge green">基础</span><span class="num">01</span></div>
     <h3>第一个 Vue 应用</h3>
     <p>从 0 搭起第一个 Vue 3 应用，理解 createApp、模板与响应式的心智模型</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/02-template-directives.html">
+  </a>
+<a class="card" href="guide/02-template-directives.html">
     <div class="card-top"><span class="badge green">基础</span><span class="num">02</span></div>
     <h3>模板语法与指令</h3>
     <p>插值、v-bind、v-if、v-for、v-on、v-model 一次讲透，指令是模板的动词</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/03-reactive.html">
+  </a>
+<a class="card" href="guide/03-reactive.html">
     <div class="card-top"><span class="badge green">基础</span><span class="num">03</span></div>
     <h3>响应式：ref 与 reactive</h3>
     <p>为什么 ref 要 .value？reactive 又是什么？用最直观的方式理解响应式</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/04-computed-watch.html">
+  </a>
+<a class="card" href="guide/04-computed-watch.html">
     <div class="card-top"><span class="badge green">基础</span><span class="num">04</span></div>
     <h3>计算属性与侦听器</h3>
     <p>computed 缓存与惰性求值、watch 与 watchEffect 的时机差异</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/05-components.html">
+  </a>
+<a class="card" href="guide/05-components.html">
     <div class="card-top"><span class="badge green">基础</span><span class="num">05</span></div>
     <h3>组件、Props 与事件</h3>
     <p>组件化思想、props 向下传、emits 向上报，搭建可复用 UI</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/06-composition-api.html">
+  </a>
+<a class="card" href="guide/06-composition-api.html">
     <div class="card-top"><span class="badge blue">进阶</span><span class="num">06</span></div>
     <h3>组合式 API 深入</h3>
     <p>setup、生命周期、provide/inject，以及逻辑复用的 composable 写法</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/07-slots.html">
+  </a>
+<a class="card" href="guide/07-slots.html">
     <div class="card-top"><span class="badge blue">进阶</span><span class="num">07</span></div>
     <h3>插槽与内容分发</h3>
     <p>默认插槽、具名插槽、作用域插槽，让组件真正灵活</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/08-vmodel-deep.html">
+  </a>
+<a class="card" href="guide/08-vmodel-deep.html">
     <div class="card-top"><span class="badge blue">进阶</span><span class="num">08</span></div>
     <h3>v-model 进阶与表单</h3>
     <p>组件上的 v-model、多个 v-model、修饰符，表单不再混乱</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/09-teleport-transition.html">
+  </a>
+<a class="card" href="guide/09-teleport-transition.html">
     <div class="card-top"><span class="badge blue">进阶</span><span class="num">09</span></div>
     <h3>Teleport 与过渡动画</h3>
     <p>把 DOM 传送到任意位置，用 Transition 做优雅的进入/离开动画</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/10-render-function.html">
+  </a>
+<a class="card" href="guide/10-render-function.html">
     <div class="card-top"><span class="badge purple">高级</span><span class="num">10</span></div>
     <h3>渲染函数与 h()</h3>
     <p>当模板不够用时，用 h() 手写 render，理解虚拟 DOM 的本质</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/11-custom-directive-plugin.html">
+  </a>
+<a class="card" href="guide/11-custom-directive-plugin.html">
     <div class="card-top"><span class="badge purple">高级</span><span class="num">11</span></div>
     <h3>自定义指令与插件</h3>
     <p>封装 v-focus、v-copy 等自定义指令，用插件组织你的库</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
-  </a><a class="card" href="guide/12-from-usage-to-source.html">
+  </a>
+<a class="card" href="guide/12-from-usage-to-source.html">
     <div class="card-top"><span class="badge purple">高级</span><span class="num">12</span></div>
     <h3>从使用走向源码</h3>
     <p>把前 11 篇的疑问串成一张地图，衔接「源码手记」12 篇系列</p>
     <span class="card-link">阅读 + 交互 Demo →</span>
   </a></div>
-  </section>
-  <section class="section alt">
-    <div class="section-head"><h2>源码手记 · 12 篇</h2><p>真实源码摘录 + 图示 + mini 实现，读懂 Vue 3 内核</p></div>
-    <div class="cards"><a class="card small" href="source/00.html">
+</section>
+<section class="section alt">
+  <div class="section-head">
+    <h2>源码手记 · 12 篇</h2>
+    <p>真实源码摘录 + 图示 + mini 实现，读懂 Vue 3 内核</p>
+  </div>
+  <div class="cards"><a class="card small" href="source/00.html">
     <div class="card-top"><span class="num">00</span></div>
     <h3>一张地图看懂全貌</h3>
+    
     <span class="card-link">阅读 →</span>
-  </a><a class="card small" href="source/01.html">
+  </a>
+<a class="card small" href="source/01.html">
     <div class="card-top"><span class="num">01</span></div>
     <h3>Proxy 响应式的地基</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/02.html">
+  </a>
+<a class="card small" href="source/02.html">
     <div class="card-top"><span class="num">02</span></div>
     <h3>effect 与依赖收集的心脏</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/03.html">
+  </a>
+<a class="card small" href="source/03.html">
     <div class="card-top"><span class="num">03</span></div>
     <h3>ref/computed 缓存真相</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/04.html">
+  </a>
+<a class="card small" href="source/04.html">
     <div class="card-top"><span class="num">04</span></div>
     <h3>watch 与调度器</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/05.html">
+  </a>
+<a class="card small" href="source/05.html">
     <div class="card-top"><span class="num">05</span></div>
     <h3>编译器三步走</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/06.html">
+  </a>
+<a class="card small" href="source/06.html">
     <div class="card-top"><span class="num">06</span></div>
     <h3>patchFlag 与 Block</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/07.html">
+  </a>
+<a class="card small" href="source/07.html">
     <div class="card-top"><span class="num">07</span></div>
     <h3>渲染器 patch 全流程</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/08.html">
+  </a>
+<a class="card small" href="source/08.html">
     <div class="card-top"><span class="num">08</span></div>
     <h3>diff 算法与 LIS</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/09.html">
+  </a>
+<a class="card small" href="source/09.html">
     <div class="card-top"><span class="num">09</span></div>
     <h3>setup 与生命周期真相</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/10.html">
+  </a>
+<a class="card small" href="source/10.html">
     <div class="card-top"><span class="num">10</span></div>
     <h3>KeepAlive LRU 缓存</h3>
+    
     <span class="card-link">含 mini 实现 →</span>
-  </a><a class="card small" href="source/11.html">
+  </a>
+<a class="card small" href="source/11.html">
     <div class="card-top"><span class="num">11</span></div>
     <h3>性能优化与面试考点</h3>
+    
     <span class="card-link">阅读 →</span>
   </a></div>
-  </section>
+</section>
 </main>
 <footer class="footer">
   <p>Vue 3 源码锁定 v3.5.46 · 源码摘录遵循 Vue MIT 许可</p>

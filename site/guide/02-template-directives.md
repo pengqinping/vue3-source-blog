@@ -1,5 +1,13 @@
 ---
-title: 入门 02 · 模板语法与指令
+title: "入门 02 · 模板语法与指令"
+cardTitle: "模板语法与指令"
+slug: "02-template-directives"
+order: 2
+num: "02"
+level: "基础"
+summary: "插值、v-bind、v-if、v-for、v-on、v-model 一次讲透，指令是模板的动词"
+demo: "demos/02-directives.html"
+demoTitle: "指令互动实验室"
 digest: 插值和指令是 Vue 模板的全部动词。逐个拆解 v-bind、v-if、v-for、v-on、v-model，让你能读懂任何 Vue 模板。
 ---
 
